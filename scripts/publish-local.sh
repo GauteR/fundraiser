@@ -142,6 +142,7 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua "$REPO_ROOT/tests/test_shell_pages.lua"
   lua "$REPO_ROOT/tests/test_roster_name.lua"
   lua "$REPO_ROOT/tests/test_guildbank_kind.lua"
+  lua "$REPO_ROOT/tests/test_guildbank_record.lua"
 fi
 
 if ! ADDONS_DIR="$(resolve_forever_addons_dir "$DESTINATION")"; then

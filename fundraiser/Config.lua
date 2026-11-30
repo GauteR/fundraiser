@@ -23,6 +23,9 @@ Fundraiser.Config = {
   -- Admin window: end active campaign (archive + guild wipe) without publishing a new event.
   END_EVENT = true,
   LEDGER = true,
+  -- Record the player's own guild bank gold deposits in the ledger (needs LEDGER). Recording is
+  -- never suppressed by "Only backup". The bank API names are unverified on Forever.
+  GUILDBANK = true,
   -- Redraw the open Ledger page when a row is recorded (guild bank, guild sync).
   LEDGER_AUTO_REFRESH = true,
   -- Leaderboard (top contributor in the MOTD): donations from characters of this guild rank

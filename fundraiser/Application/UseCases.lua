@@ -282,6 +282,44 @@ function UC.AddManualDonation(deps, fields, actor)
   })
 end
 
+-- A donor's own guild bank gold deposit: the acting player is the donor (CanSelfReport), so a member
+-- can only report their own deposit. The id is deterministic (Ledger.GuildBankId), so reporting the
+-- same deposit again, or an officer importing the money log, does not add a second row.
+-- deposit: { copper, at }. actor: { name }. Returns row, changed | nil, reason.
+function UC.RecordBankDonation(deps, deposit, actor)
+  local Roles = Domain().Roles
+  local Ledger = Domain().Ledger
+  deposit = deposit or {}
+  actor = actor or {}
+  local name = Roles.DisplayName(actor.name)
+  if not name then
+    return nil, "no_player"
+  end
+  local copper = math.floor(tonumber(deposit.copper) or 0)
+  if copper <= 0 then
+    return nil, "bad_copper"
+  end
+  local event = deps.getEvent and deps.getEvent() or nil
+  if not event then
+    return nil, "no_event"
+  end
+  if not Roles.CanSelfReport(event, name, actor.name) then
+    return nil, "not_allowed"
+  end
+  local at = tonumber(deposit.at) or 0
+  -- Deposits from before the event was published are not part of it.
+  if (tonumber(event.publishedAt) or 0) > 0 and at < event.publishedAt then
+    return nil, "before_event"
+  end
+  return appendEntry(deps, event, {
+    id = Ledger.GuildBankId(name, copper, at),
+    kind = "guildbank",
+    name = name,
+    copper = copper,
+    at = at,
+  })
+end
+
 -- Mesh merge: every installed client stores the id-union replica.
 -- UI still gates view via Roles.CanViewLedger. Addon messages are not signed;
 -- a malicious peer can forge rows (documented in SYNC.md).
