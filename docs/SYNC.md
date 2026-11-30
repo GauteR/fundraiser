@@ -6,11 +6,10 @@ Fundraiser uses a **thin** hidden guild channel (`SendAddonMessage` / `CHAT_MSG_
 
 | Who | Data |
 | --- | --- |
-| All members with the addon | `EVENT`, mailbox reminder, and a **ledger mesh replica** (store + relay) |
-| Donation target character | Writes ledger rows (incoming mail + **all** AH sales), then broadcasts |
-| Officers (`rank <=` global `DEFAULT_MIN_ADMIN_RANK` from Options/Config) + donation target | May **view** the ledger in UI |
+| All members with the addon | `EVENT`, donation reminder, and a **ledger mesh replica** (store + relay). A donor records their own guild bank deposit (`guildbank` row) |
+| Officers (`rank <=` global `DEFAULT_MIN_ADMIN_RANK` from Options/Config) | Publish events, add `manual` and imported guild bank rows, **view** the ledger in UI |
 
-**Important:** The donation-target character should be used **only** for this fundraiser (mail intake + AH). Personal AH on that alt will be logged as fundraiser income.
+There is no donation-target character any more: donations are gold deposited to the guild vault.
 
 ## Ledger mesh
 
@@ -25,10 +24,9 @@ The ledger page (`UI/Ledger.lua`) only reads the local store and `FundraiserDB.a
 | Kind | Purpose |
 | --- | --- |
 | `HELLO` | Presence; any peer holding rows may push a full ledger snapshot |
-| `EVENT` | Officer event snapshot (revisioned; receive-side rank check). Wire: `EVENT\|id\|name\|target\|goal\|interval\|minAdmin\|rev\|publishedAt\|publisher\|goalCopper` — `goal` is an optional note; `goalCopper` is the numeric fundraising target (copper). Older peers omit field 11 → treat as `0`. |
-| `LEDGER` | Single ledger row (`mail`, `ah` or `manual`); all clients merge into local store |
+| `EVENT` | Officer event snapshot (revisioned; receive-side rank check). Wire: `EVENT\|id\|name\|(unused, empty)\|goal\|interval\|minAdmin\|rev\|publishedAt\|publisher\|goalCopper` — `goal` is an optional note; `goalCopper` is the numeric fundraising target (copper). Older peers omit field 11 → treat as `0`. |
+| `LEDGER` | Single ledger row (`guildbank`, `manual`, or legacy `mail` / `ah`); all clients merge into local store |
 | `DIGEST` | Event revision + ledger fingerprint (count/sum/maxAt) |
-| `IGNORE` | Shared Target-page ignore list entry (only when `Config.TARGET_IGNORE_SYNC`). Wire: `IGNORE\|op\|itemId\|name\|at` with `op` = `add` or `remove`; last write wins per item, a tie goes to `remove`. Not relayed. A peer's `HELLO` triggers a throttled, batched snapshot reply. No rank check and no authentication, so any member can publish |
 | `RESET` | Officer wipe (`all` / `event` / `ledger` / `presence` / `campaign`) + `resetEpoch`; sender rank check; all acceptors wipe locally. `campaign` archives the active event+ledger first, then clears both and bumps epoch. Ended campaign ids stay in local archives and are rejected on `EVENT` re-accept (blocks mesh revival after End event) |
 | (epoch) | `HELLO` / `DIGEST` / `LEDGER` include `resetEpoch` (default 0 for older clients) |
 | (backup) | `HELLO` may carry a trailing `1` when the sender chose **Only backup**; absent = not backup-only (older clients) |
@@ -37,14 +35,20 @@ The ledger page (`UI/Ledger.lua`) only reads the local store and `FundraiserDB.a
 
 Replicas merge by **entry id** (union). Same id → newer `at` wins (then higher copper). Stale logins do not wipe peers; they rebase/merge like combining commits.
 
+## Guild bank rows
+
+Kind `guildbank`: id `guildbank:<donor normalised>:<copper>:<hour bucket>` (`Ledger.GuildBankId`), so the donor's own row and an officer's import of the money log for the same deposit merge into one. The money log only knows the hour, so a deposit near an hour boundary can land in two buckets and be counted twice: officers should check imports against rows already present.
+
+`Roles.CanSelfReport` lets a member report only their own deposit, and `Roles.CanAcceptLedgerFrom(event, sender, rank, entry)` trusts officers for any row and other members only for their own `guildbank` row. The mesh does **not** enforce this yet, because relayed rows cannot be attributed to the original sender (see below, #126).
+
 ## Trust model
 
 - Addon messages are not cryptographically signed.
 - `EVENT` requires sender guild rank `<=` local global min admin rank (Options/Config); `event.minAdminRank` on the wire is stamped for older clients but ignored for local gates.
 - `RESET` (when `Config.RESET_SYNC`) requires the same admin rank gate on the **sender**. **Every** receiving client that accepts applies the wipe (members included). A `resetEpoch` is bumped and carried on `HELLO` / `DIGEST` / `LEDGER` / `RESET` so late peers adopt the wipe and **stale ledger rows from older epochs are rejected** (stops mesh refill after a wipe).
 - `LEDGER` rows are accepted from any guild peer for mesh storage (so relays work). A malicious member can forge rows — treat the ledger as guild-trusted, not secret.
-- Only the donation target **writes** new rows from mail/AH; manual donations (`manual`) may also be added by officers (the mesh does not check the sender, see the trust note); members only dismiss reminders when they send mail.
-- Viewing remains `Roles.CanViewLedger` (target or rank ≤ global min admin rank).
+- Officers add `manual` rows; donors add their own `guildbank` rows (the mesh does not check the sender, see the trust note above).
+- Viewing remains `Roles.CanViewLedger` (rank ≤ global min admin rank).
 
 ## Solo debug
 

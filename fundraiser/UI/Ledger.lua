@@ -56,6 +56,9 @@ local function kindLabel(kind)
   if kind == "manual" then
     return Fundraiser:T("LEDGER_KIND_MANUAL")
   end
+  if kind == "guildbank" then
+    return Fundraiser:T("LEDGER_KIND_GUILDBANK")
+  end
   return Fundraiser:T("LEDGER_KIND_MAIL")
 end
 

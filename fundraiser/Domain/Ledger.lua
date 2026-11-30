@@ -17,7 +17,9 @@ function Ledger.CreateEntry(fields)
   fields = fields or {}
   local kind = trim(fields.kind or "")
   -- manual = donation entered by hand by an officer (e.g. gold traded in person).
-  if kind ~= "mail" and kind ~= "ah" and kind ~= "manual" then
+  -- guildbank = gold deposited to the guild vault (donor self-report or officer import).
+  -- mail / ah = legacy rows from before the addon was slimmed; kept readable.
+  if kind ~= "mail" and kind ~= "ah" and kind ~= "manual" and kind ~= "guildbank" then
     return nil, "bad_kind"
   end
   local eventId = trim(fields.eventId or "")
@@ -44,6 +46,19 @@ function Ledger.CreateEntry(fields)
     eventId = eventId,
     at = at,
   }
+end
+
+-- Deterministic id for a guild bank deposit so the donor's own row and an officer's import of the
+-- money log merge into one row. The log only knows the hour, so the time is bucketed to the hour.
+-- Returns nil when the donor is empty.
+function Ledger.GuildBankId(donor, copper, at)
+  local Roles = Fundraiser.Domain.Roles
+  local name = Roles and Roles.NormalizeName(donor)
+  if not name then
+    return nil
+  end
+  local bucket = math.floor((tonumber(at) or 0) / 3600)
+  return string.format("guildbank:%s:%d:%d", name, math.floor(tonumber(copper) or 0), bucket)
 end
 
 function Ledger.FilterByEvent(entries, eventId)
