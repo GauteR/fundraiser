@@ -40,8 +40,7 @@ L.CHAT_DEBUG_HELP =
 L.REMINDER_GUILD_FMT = "%s fundraiser"
 L.REMINDER_BODY = "Please donate gold to the guild vault. Every coin helps - thank you!"
 L.REMINDER_GOAL_FMT = "Goal: %s"
-L.REMINDER_PROGRESS_FMT = "You have given %s of the %s goal."
-L.REMINDER_PROGRESS_NOGOAL_FMT = "You have given %s so far."
+L.REMINDER_DONATED_FMT = "You've donated: %s"
 L.REMINDER_DISMISS_HINT = "Click to dismiss"
 
 L.WINDOW_TITLE = "Fundraiser"

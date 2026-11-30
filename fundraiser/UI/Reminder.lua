@@ -6,7 +6,7 @@ Fundraiser.UI = Fundraiser.UI or {}
 local Reminder = {}
 Fundraiser.UI.Reminder = Reminder
 
-local WIDTH, HEIGHT = 520, 150
+local WIDTH, HEIGHT = 520, 175
 local OFFSET_Y = 180
 local ICON_SIZE = 52
 local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
@@ -100,8 +100,10 @@ function Reminder:EnsureFrame()
 
   f.progress = f:CreateFontString(nil, "ARTWORK")
   f.progress:SetFontObject(smallFont)
-  f.progress:SetTextColor(0.7, 0.85, 1)
-  f.progress:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
+  f.progress:SetTextColor(0.85, 0.92, 1)
+  f.progress:SetJustifyH("CENTER")
+  f.progress:SetSpacing(3)
+  f.progress:SetPoint("BOTTOM", f, "BOTTOM", 0, 22)
 
   f.hint = f:CreateFontString(nil, "ARTWORK")
   f.hint:SetFontObject(smallFont)
@@ -152,15 +154,13 @@ function Reminder:ShowForEvent(event, info)
   f.body:SetText(Fundraiser:T("REMINDER_BODY"))
   local donated = info and tonumber(info.donatedCopper) or 0
   local goal = tonumber(event.goalCopper) or 0
-  if donated > 0 and goal > 0 then
-    f.progress:SetText(Fundraiser:T("REMINDER_PROGRESS_FMT", Fundraiser.FormatCopper(donated), Fundraiser.FormatCopper(goal)))
-  elseif donated > 0 then
-    f.progress:SetText(Fundraiser:T("REMINDER_PROGRESS_NOGOAL_FMT", Fundraiser.FormatCopper(donated)))
-  elseif goal > 0 then
-    f.progress:SetText(Fundraiser:T("REMINDER_GOAL_FMT", Fundraiser.FormatCopper(goal)))
-  else
-    f.progress:SetText("")
+  -- Bottom lines: "Goal: 123g" (when the event has one) and "You've donated: 23g".
+  local lines = {}
+  if goal > 0 then
+    lines[#lines + 1] = Fundraiser:T("REMINDER_GOAL_FMT", Fundraiser.FormatCopper(goal))
   end
+  lines[#lines + 1] = Fundraiser:T("REMINDER_DONATED_FMT", Fundraiser.FormatCopper(donated))
+  f.progress:SetText(table.concat(lines, "\n"))
   f:SetAlpha(0)
   f:Show()
   self.phase, self.t = "in", 0
