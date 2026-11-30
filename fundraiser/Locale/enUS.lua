@@ -158,7 +158,7 @@ L.CHAT_MOTD_FAILED = "Could not set the guild MOTD (missing permission or no act
 
 L.OPTIONS_VERSION_FMT = "Version %s"
 L.OPTIONS_HELP =
-  "A fundraiser addon to help you fund your in-game guild and group events."
+  "A fundraiser addon to help you fund your in-game guild events."
 L.OPTIONS_SECTION_STATUS = "Status"
 L.OPTIONS_SECTION_SETTINGS = "Defaults"
 L.OPTIONS_DEFAULTS_ADMIN_ONLY = "Only guild admins can change these defaults."
