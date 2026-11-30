@@ -82,6 +82,11 @@ local function storeDeps()
   }
 end
 
+-- Ports for use cases that store and broadcast ledger rows (used by Adapters/GuildBank.lua).
+function Sync:StoreDeps()
+  return storeDeps()
+end
+
 function Sync:LocalCanViewLedger()
   local Roles = Fundraiser.Domain.Roles
   local Store = Fundraiser.Adapters.Store
