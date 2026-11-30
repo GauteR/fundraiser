@@ -145,7 +145,7 @@ function Reminder:Tick(elapsed)
   end
 end
 
--- info: { donatedCopper } (optional), shown next to the event goal.
+-- info: { donatedCopper, raisedCopper } (optional); raised is the guild total used for the remaining amount.
 function Reminder:ShowForEvent(event, info)
   local f = self:EnsureFrame()
   local guild = (Fundraiser.Adapters.Roster:GetGuildName()) or "Guild"
@@ -154,10 +154,15 @@ function Reminder:ShowForEvent(event, info)
   f.body:SetText(Fundraiser:T("REMINDER_BODY"))
   local donated = info and tonumber(info.donatedCopper) or 0
   local goal = tonumber(event.goalCopper) or 0
-  -- Bottom lines: "Goal: 123g" (when the event has one) and "You've donated: 23g".
+  local raised = info and tonumber(info.raisedCopper) or 0
+  -- Bottom lines: "Remaining until goal: 100g" (when the event has a goal) and "You've donated: 23g".
   local lines = {}
   if goal > 0 then
-    lines[#lines + 1] = Fundraiser:T("REMINDER_GOAL_FMT", Fundraiser.FormatCopper(goal))
+    if raised >= goal then
+      lines[#lines + 1] = Fundraiser:T("REMINDER_GOAL_REACHED")
+    else
+      lines[#lines + 1] = Fundraiser:T("REMINDER_REMAINING_FMT", Fundraiser.FormatCopper(goal - raised))
+    end
   end
   lines[#lines + 1] = Fundraiser:T("REMINDER_DONATED_FMT", Fundraiser.FormatCopper(donated))
   f.progress:SetText(table.concat(lines, "\n"))
