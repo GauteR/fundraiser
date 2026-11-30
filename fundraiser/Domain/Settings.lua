@@ -22,8 +22,6 @@ function Settings.Normalize(raw)
     defaultReminderInterval = math.floor(interval),
     defaultMinAdminRank = math.floor(rank),
     backupOnly = raw.backupOnly == true,
-    -- Opt in to the guild-shared Target ignore list (overlays Config.TARGET_IGNORE_SYNC).
-    shareIgnore = raw.shareIgnore == true,
   }
 end
 
@@ -75,7 +73,6 @@ function Settings.ApplyToConfig(settings, config)
     config.DEFAULT_MIN_ADMIN_RANK = settings.defaultMinAdminRank
   end
   config.BACKUP_ONLY = settings.backupOnly == true
-  config.TARGET_IGNORE_SYNC = settings.shareIgnore == true
 end
 
 -- Online roster rows with install status + HELLO version (best-effort).
@@ -150,9 +147,7 @@ function Settings.BuildStatus(info)
     status.guildKey = "OPTIONS_STATUS_GUILD_NONE"
   end
   if info.eventName and info.eventName ~= "" then
-    local target = info.eventTarget or "?"
-    -- ASCII separator: Forever UI fonts often miss Unicode arrows.
-    status.eventText = string.format("%s -> %s", info.eventName, target)
+    status.eventText = info.eventName
   else
     status.eventKey = "OPTIONS_STATUS_EVENT_NONE"
   end

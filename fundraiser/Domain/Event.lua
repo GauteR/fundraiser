@@ -16,7 +16,6 @@ end
 function Event.Create(fields)
   fields = fields or {}
   local name = trim(fields.name)
-  local target = trim(fields.target)
   local goal = trim(fields.goal or "")
   -- goalCopper is copper units. 0 allowed for legacy EVENT wire; publish requires > 0.
   local goalCopper = math.floor(tonumber(fields.goalCopper) or 0)
@@ -27,15 +26,6 @@ function Event.Create(fields)
 
   if name == "" then
     return nil, "empty_name"
-  end
-  if target == "" then
-    return nil, "empty_target"
-  end
-  -- Forever: character names are "First Last" — require both parts.
-  local Roles = Fundraiser.Domain.Roles
-  target = (Roles and Roles.DisplayName(target)) or target
-  if not Roles or not Roles.IsFullCharacterName(target) then
-    return nil, "target_need_full_name"
   end
   if goalCopper < 0 then
     return nil, "bad_goal"
@@ -53,7 +43,6 @@ function Event.Create(fields)
   return {
     id = id,
     name = name,
-    target = target,
     goal = goal,
     goalCopper = goalCopper,
     intervalSeconds = interval,

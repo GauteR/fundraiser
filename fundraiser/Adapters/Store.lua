@@ -1,5 +1,4 @@
 -- Local cache (SavedVariables FundraiserDB) with cold-start tolerant defaults.
--- target: persistent target page prefs (ignore list, min stack value).
 -- settings: Options overlays for reminder interval + min admin rank (applied onto Config).
 -- archives: capped history of replaced events (publish / remote EVENT with new id).
 -- resetEpoch: monotonic counter bumped on ledger/all wipe; stamped on HELLO/LEDGER/DIGEST/RESET.
@@ -15,16 +14,9 @@ local function emptyDb()
   return {
     event = nil,
     contributions = {},
-    -- Donated items waiting to be sold (Domain/ItemLots.lua); local only, not shared.
-    lots = {},
     presence = {},
     reminder = {},
     settings = {},
-    -- Target page preferences (Domain/TargetPrefs.lua): ignored item ids + min stack value.
-    target = {},
-    -- Guild-shared ignore layer (Domain/SharedIgnore.lua), merged from IGNORE sync messages.
-    -- Top level, not under target: TargetPrefs.Normalize would drop it.
-    sharedIgnore = {},
     archives = {},
     resetEpoch = 0,
   }
@@ -37,8 +29,6 @@ local function defaultSettingsFromConfig()
     defaultReminderInterval = tonumber(cfg.DEFAULT_REMINDER_INTERVAL) or 86400,
     defaultMinAdminRank = tonumber(cfg.DEFAULT_MIN_ADMIN_RANK) or 0,
     backupOnly = cfg.BACKUP_ONLY_DEFAULT == true,
-    -- File default, never the runtime overlay on Config.TARGET_IGNORE_SYNC.
-    shareIgnore = (Fundraiser.ConfigFileDefaults or {}).TARGET_IGNORE_SYNC == true,
   }
 end
 
@@ -73,12 +63,11 @@ function Store:Load()
     _G[name] = db
   end
   db.contributions = db.contributions or {}
-  db.lots = db.lots or {}
   db.presence = db.presence or {}
   db.reminder = db.reminder or {}
   db.settings = db.settings or {}
-  db.target = db.target or {}
-  db.sharedIgnore = db.sharedIgnore or {}
+  -- Legacy keys from the removed Target page and item lots.
+  db.target, db.sharedIgnore, db.lots = nil, nil, nil
   db.archives = db.archives or {}
   db.resetEpoch = tonumber(db.resetEpoch) or 0
   self.db = db
@@ -94,7 +83,6 @@ function Store:GetSettings()
     defaultReminderInterval = tonumber(stored.defaultReminderInterval) or defaults.defaultReminderInterval,
     defaultMinAdminRank = tonumber(stored.defaultMinAdminRank) or defaults.defaultMinAdminRank,
     backupOnly = (type(stored.backupOnly) == "boolean") and stored.backupOnly or defaults.backupOnly,
-    shareIgnore = (type(stored.shareIgnore) == "boolean") and stored.shareIgnore or defaults.shareIgnore,
   }
 end
 
@@ -107,9 +95,6 @@ function Store:SetSettings(raw)
   -- A caller that omits backupOnly keeps the current choice.
   if raw.backupOnly == nil then
     raw.backupOnly = self:GetSettings().backupOnly
-  end
-  if raw.shareIgnore == nil then
-    raw.shareIgnore = self:GetSettings().shareIgnore
   end
   -- Non-admins keep the stored interval/rank (only their personal choices are saved).
   -- Without the Core admin check (bare tests) nothing is restricted.
@@ -132,41 +117,6 @@ function Store:SetSettings(raw)
   return normalized
 end
 
--- Target page preferences, always a clean table (see Domain/TargetPrefs.lua).
-function Store:GetTargetPrefs()
-  self.db = self.db or self:Load()
-  local TP = Fundraiser.Domain and Fundraiser.Domain.TargetPrefs
-  if TP then
-    self.db.target = TP.Normalize(self.db.target)
-  end
-  return self.db.target
-end
-
--- Persist prefs after changing the table GetTargetPrefs returned (or a new one).
-function Store:SetTargetPrefs(prefs)
-  self.db = self.db or self:Load()
-  local TP = Fundraiser.Domain and Fundraiser.Domain.TargetPrefs
-  self.db.target = TP and TP.Normalize(prefs) or {}
-  return self.db.target
-end
-
--- Guild-shared ignore layer, always a clean table (see Domain/SharedIgnore.lua).
-function Store:GetSharedIgnore()
-  self.db = self.db or self:Load()
-  local SI = Fundraiser.Domain and Fundraiser.Domain.SharedIgnore
-  if SI then
-    self.db.sharedIgnore = SI.Normalize(self.db.sharedIgnore)
-  end
-  return self.db.sharedIgnore
-end
-
-function Store:SetSharedIgnore(shared)
-  self.db = self.db or self:Load()
-  local SI = Fundraiser.Domain and Fundraiser.Domain.SharedIgnore
-  self.db.sharedIgnore = SI and SI.Normalize(shared) or {}
-  return self.db.sharedIgnore
-end
-
 function Store:GetEvent()
   return self.db and self.db.event or nil
 end
@@ -181,18 +131,7 @@ function Store:GetContributions()
   return self.db.contributions
 end
 
-function Store:GetLots()
-  self.db = self.db or self:Load()
-  self.db.lots = self.db.lots or {}
-  return self.db.lots
-end
-
-function Store:SetLots(list)
-  self.db = self.db or self:Load()
-  self.db.lots = list or {}
-end
-
--- Listeners run after every SetContributions (mail, sales, AH, guild sync, manual rows).
+-- Listeners run after every SetContributions (guild bank, guild sync, manual rows).
 local contributionListeners = {}
 
 function Store:OnContributionsChanged(fn)
@@ -283,9 +222,6 @@ function Store:RestoreConfigFileDefaults()
   if file.DEFAULT_MIN_ADMIN_RANK ~= nil then
     cfg.DEFAULT_MIN_ADMIN_RANK = file.DEFAULT_MIN_ADMIN_RANK
   end
-  if file.TARGET_IGNORE_SYNC ~= nil then
-    cfg.TARGET_IGNORE_SYNC = file.TARGET_IGNORE_SYNC
-  end
 end
 
 -- Wipe SavedVariables to empty defaults and restore Config file defaults for Options overlays.
@@ -308,7 +244,6 @@ end
 function Store:ClearLedger()
   self.db = self.db or self:Load()
   self.db.contributions = {}
-  self.db.lots = {}
   return self.db.contributions
 end
 

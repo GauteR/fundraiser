@@ -227,11 +227,6 @@ function Window:Ensure()
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     Window.userMoved = true
-    -- Moved by hand: it no longer belongs to the vendor / mail frame and stays open.
-    Window.autoOpened, Window.attached, Window.savedPoint = nil, false, nil
-  end)
-  f:HookScript("OnHide", function()
-    Window:OnShellHidden()
   end)
   f:Hide()
   if f.TitleText then
@@ -454,7 +449,6 @@ function Window:Ensure()
   end
 
   f.eventName = field("LABEL_EVENT_NAME", "FundraiserEventName", 240)
-  f.target = field("LABEL_TARGET", "FundraiserTarget", 240)
   f.interval = field("LABEL_INTERVAL", "FundraiserInterval", 60)
   local hint = create:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   hint:SetPoint("LEFT", f.interval, "RIGHT", 10, 0)
@@ -483,9 +477,6 @@ function Window:Ensure()
   if Fundraiser.UI.Ledger and Fundraiser.UI.Ledger.Attach then
     Fundraiser.UI.Ledger:Attach(f)
   end
-  if Fundraiser.UI.Target and Fundraiser.UI.Target.Attach then
-    Fundraiser.UI.Target:Attach(f)
-  end
 
   f:SetScript("OnShow", function()
     if not Window.userMoved then
@@ -511,7 +502,6 @@ end
 local NAV_ITEMS = {
   { page = "status", key = "NAV_STATUS", needs = "officer", tip = "TIP_NAV_STATUS" },
   { page = "ledger", key = "NAV_LEDGER", needs = "ledger", tip = "TIP_NAV_LEDGER" },
-  { page = "target", key = "NAV_TARGET", needs = "target", tip = "TIP_NAV_TARGET" },
   -- Actions pinned to the menu bottom (not pages): Add donation (opens the form), Set MOTD, Settings.
   { page = "donation", key = "NAV_DONATION", needs = "donation", action = "donation", tip = "TIP_NAV_DONATION" },
   { page = "motd", key = "BTN_SET_MOTD", needs = "motd", action = "motd", tip = "TIP_SET_MOTD" },
@@ -671,7 +661,6 @@ function Window:Access()
   return {
     officer = isOfficer(),
     ledger = ledger,
-    target = Fundraiser:CanOpenTargetUi(),
     donation = Fundraiser.UI.Ledger:CanAddDonation() and true or false,
     motd = ledger and Fundraiser.UI.Ledger:CanSetMotd() and true or false,
   }
@@ -743,7 +732,7 @@ function Window:UpdateHeaderButtons()
   local onForm = self.view == "create" or self.view == "donation"
   local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
   local hasEvent = Store and Store:GetEvent() ~= nil
-  setShown(f.refreshBtn, not onForm and (officer or canSeeLedger() or Fundraiser:CanOpenTargetUi()))
+  setShown(f.refreshBtn, not onForm and (officer or canSeeLedger()))
   setShown(f.newEventBtn, officer and not onForm)
   setShown(
     f.endEventBtn,
@@ -755,8 +744,6 @@ end
 function Window:RefreshCurrent()
   if self.view == "ledger" then
     Fundraiser.UI.Ledger:Refresh()
-  elseif self.view == "target" then
-    Fundraiser.UI.Target:Refresh()
   else
     self:Refresh()
   end
@@ -772,23 +759,13 @@ local function showOnly(f, which)
   if Ledger and Ledger.donationFrame then
     setShown(Ledger.donationFrame, which == "donation")
   end
-  local Target = Fundraiser.UI.Target
-  -- While docked beside the auction house the panel belongs to the dock, not the shell.
-  if Target and Target.frame and not Target.docked then
-    setShown(Target.frame, which == "target")
-  end
 end
 
 -- Open a page by name; officers get status/create, ledger viewers get the ledger.
 function Window:ShowPage(page)
   local shown = ShellPages.Resolve(page, self:Access())
-  if page == "target" and shown ~= "target" then
-    DEFAULT_CHAT_FRAME:AddMessage(Fundraiser:T("CHAT_PREFIX") .. Fundraiser:T("CHAT_TARGET_NO_ACCESS"))
-  end
   if shown == "donation" then
     self:ShowDonation()
-  elseif shown == "target" then
-    self:ShowTarget()
   elseif shown == "ledger" then
     self:ShowLedger()
   elseif shown == "create" then
@@ -819,86 +796,7 @@ function Window:ShowLedger()
   Ledger:Refresh()
 end
 
-function Window:ShowTarget()
-  local f = self:Ensure()
-  Fundraiser.UI.Target:Undock()
-  self.view = "target"
-  showOnly(f, "target")
-  f.pageTitle:SetText(Fundraiser:T("NAV_TARGET"))
-  self:UpdateNav()
-  Fundraiser.UI.Target:Open()
-end
-
--- Put the shell to the right of a client frame (the vendor or mail window), like the Target
--- panel beside the auction house. A position the player chose is kept and comes back later.
-function Window:AttachTo(anchor)
-  local f = self.frame
-  if not (f and anchor) then
-    return
-  end
-  if self.userMoved and not self.attached then
-    self.savedPoint = { f:GetPoint(1) }
-  end
-  f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, 0)
-  f:SetClampedToScreen(true)
-  self.attached = true
-end
-
--- The shell was hidden by any means: forget what opened it and undo the attachment.
-function Window:OnShellHidden()
-  local f = self.frame
-  if self.attached and f and self.savedPoint then
-    f:ClearAllPoints()
-    f:SetPoint(unpack(self.savedPoint))
-  end
-  self.autoOpened, self.attached, self.savedPoint = nil, false, nil
-end
-
--- Open the shell on a page and keep it open when that page is already showing (unlike the
--- Toggle* functions). Used when a vendor or the mailbox opens: `trigger` ("vendor" / "mailbox")
--- and `anchorName` (a client frame) make it attach beside that window and close with it. A shell
--- the player already has open is only switched to the page, not moved.
-function Window:OpenPage(page, trigger, anchorName)
-  local f = self:Ensure()
-  if f:IsShown() then
-    if self.view ~= page then
-      self:ShowPage(page)
-    end
-    return
-  end
-  self.pendingPage = page
-  f:Show()
-  if trigger then
-    self:AttachTo(anchorName and _G[anchorName])
-    self.autoOpened = { trigger = trigger, page = self.view }
-  end
-end
-
--- A vendor / the mailbox closed: close the shell when it was opened for that window.
-function Window:CloseFor(trigger)
-  local f = self.frame
-  if f and f:IsShown() and ShellPages.ShouldAutoClose(self.autoOpened, trigger, self.view) then
-    f:Hide()
-  end
-end
-
--- Open the shell on the target page (or close it when the page is already showing).
-function Window:ToggleTarget()
-  local f = self:Ensure()
-  if f:IsShown() and self.view == "target" then
-    f:Hide()
-    return
-  end
-  if f:IsShown() then
-    self:ShowPage("target")
-  else
-    self.pendingPage = "target"
-    f:Show()
-  end
-end
-
--- Manual donation form (donation target only).
+-- Manual donation form (officers).
 function Window:ShowDonation()
   local f = self:Ensure()
   self.view = "donation"
@@ -931,7 +829,6 @@ function Window:ShowCreate()
   self:UpdateNav()
 
   f.eventName:SetText("")
-  f.target:SetText("")
   f.goal:SetText("")
   f.goalGold:SetText("")
   f.interval:SetText(defaultIntervalHours())
@@ -1038,7 +935,6 @@ function Window:Publish()
   end
   local fields = {
     name = f.eventName:GetText(),
-    target = f.target:GetText(),
     goal = f.goal:GetText(),
     goalCopper = goalCopper,
     intervalSeconds = intervalSeconds,
@@ -1075,7 +971,6 @@ function Window:Publish()
   if not event then
     if DEFAULT_CHAT_FRAME then
       local msg = err == "not_admin" and Fundraiser:T("CHAT_NOT_ADMIN")
-        or err == "target_need_full_name" and Fundraiser:T("CHAT_TARGET_NEED_FULL_NAME")
         or err == "bad_goal" and Fundraiser:T("CHAT_BAD_GOAL")
         or tostring(err)
       DEFAULT_CHAT_FRAME:AddMessage(Fundraiser:T("CHAT_PREFIX") .. msg)
@@ -1345,7 +1240,7 @@ function Window:Refresh()
       hoursStr = string.format("%g", status.intervalHours)
     end
     f.eventDetailFs:SetText(
-      Fundraiser:T("STATUS_EVENT_DETAIL_FMT", status.target, hoursStr, status.revision)
+      Fundraiser:T("STATUS_EVENT_DETAIL_FMT", hoursStr, status.revision)
     )
     if status.goalNote ~= "" then
       f.eventNoteFs:SetText(Fundraiser:T("STATUS_GOAL_NOTE_FMT", status.goalNote))

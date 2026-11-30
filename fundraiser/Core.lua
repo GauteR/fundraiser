@@ -1,4 +1,4 @@
--- Bootstrap: slash, store, sync, mail, reminder, UI.
+-- Bootstrap: slash, store, sync, UI.
 Fundraiser = Fundraiser or {}
 
 local function Print(message)
@@ -72,23 +72,6 @@ function Fundraiser:CanOpenAdminUi()
   return Roles.CanManageFundraiser(Roster:GetPlayerRankIndex(), event)
 end
 
-function Fundraiser:CanOpenTargetUi()
-  if not self:IsEnabled() then
-    return false
-  end
-  if not (self.Config and self.Config.TARGET_UI) then
-    return false
-  end
-  local Roster = self.Adapters and self.Adapters.Roster
-  local Store = self.Adapters and self.Adapters.Store
-  local Roles = self.Domain and self.Domain.Roles
-  if not Roster or not Roles or not Store then
-    return false
-  end
-  local event = Store:GetEvent()
-  return Roles.IsDonationTarget(event, Roster:GetPlayerName())
-end
-
 function Fundraiser:ToggleWindow()
   if not self:IsEnabled() then
     Print(self:T("CHAT_DISABLED"))
@@ -109,26 +92,7 @@ function Fundraiser:ToggleWindow()
   end
 end
 
-function Fundraiser:ToggleTargetUi()
-  if not self:IsEnabled() then
-    Print(self:T("CHAT_DISABLED"))
-    return
-  end
-  if not (self.Config and self.Config.TARGET_UI) then
-    return
-  end
-  if not self:CanOpenTargetUi() then
-    Print(self:T("CHAT_TARGET_NO_ACCESS"))
-    local Window = self.UI and self.UI.Window
-    if Window and Window.view == "target" then
-      Window:Hide()
-    end
-    return
-  end
-  self.UI.Window:ToggleTarget()
-end
-
--- Ledger window: same view gate as UseCases.GetLedgerView (donation target, officers).
+-- Ledger window: same view gate as UseCases.GetLedgerView (officers).
 function Fundraiser:CanOpenLedgerUi()
   if not self:IsEnabled() then
     return false
@@ -241,10 +205,6 @@ eventFrame:SetScript("OnEvent", function(_, event)
       Fundraiser:ToggleLedgerUi()
       return
     end
-    if lower == "target" then
-      Fundraiser:ToggleTargetUi()
-      return
-    end
     local backupArg = lower:match("^backup%s*(.*)$")
     if backupArg ~= nil then
       Fundraiser:HandleBackupCommand(backupArg)
@@ -265,23 +225,8 @@ eventFrame:SetScript("OnEvent", function(_, event)
   if Fundraiser.Adapters.ThinGuildSync then
     Fundraiser.Adapters.ThinGuildSync:Initialize()
   end
-  if Fundraiser.Adapters.Mail then
-    Fundraiser.Adapters.Mail:Initialize()
-  end
-  if Fundraiser.Adapters.Auction then
-    Fundraiser.Adapters.Auction:Initialize()
-  end
-  if Fundraiser.Adapters.MailboxReminder then
-    Fundraiser.Adapters.MailboxReminder:Initialize()
-  end
   if Fundraiser.Options and Fundraiser.Options.Initialize then
     Fundraiser.Options:Initialize()
-  end
-  if Fundraiser.UI and Fundraiser.UI.Target and Fundraiser.UI.Target.Initialize then
-    Fundraiser.UI.Target:Initialize()
-  end
-  if Fundraiser.UI and Fundraiser.UI.WindowAutoOpen then
-    Fundraiser.UI.WindowAutoOpen:Initialize()
   end
 
   if Fundraiser.Adapters.Roster then

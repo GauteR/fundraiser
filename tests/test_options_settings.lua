@@ -8,7 +8,6 @@ dofile(repo .. "/fundraiser/Locale/enUS.lua")
 dofile(repo .. "/fundraiser/Domain/Rank.lua")
 dofile(repo .. "/fundraiser/Domain/Roles.lua")
 dofile(repo .. "/fundraiser/Domain/Settings.lua")
-dofile(repo .. "/fundraiser/Domain/TargetPrefs.lua")
 dofile(repo .. "/fundraiser/Adapters/Store.lua")
 
 local failed = 0
@@ -133,7 +132,7 @@ end
 do
   -- Given Config min rank 1 and an event claiming minAdminRank 9
   Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK = 1
-  local evHigh = { minAdminRank = 9, target = "Bank Alt" }
+  local evHigh = { minAdminRank = 9 }
   -- When checking manage / ledger-accept gates
   -- Then only Config rank matters
   assert_true(Fundraiser.Domain.Roles.CanManageFundraiser(1, evHigh), "rank 1 manages via Config")
@@ -150,13 +149,12 @@ do
     enabled = true,
     guildName = "Test Guild",
     eventName = "Tabard",
-    eventTarget = "Bank Alt",
     canOpenAdmin = true,
   })
   -- Then status fragments are filled for Options rows
   assert_eq(status.enabledKey, "OPTIONS_STATUS_ENABLED_ON", "enabled on key")
   assert_eq(status.guildText, "Test Guild", "guild text")
-  assert_eq(status.eventText, "Tabard -> Bank Alt", "event text")
+  assert_eq(status.eventText, "Tabard", "event text")
   assert_eq(status.accessKey, "OPTIONS_STATUS_ACCESS_YES", "access yes")
 
   -- Given disabled / no guild / no event
@@ -164,7 +162,6 @@ do
     enabled = false,
     guildName = nil,
     eventName = nil,
-    eventTarget = nil,
     canOpenAdmin = false,
   })
   -- Then fallback locale keys are used
@@ -259,7 +256,7 @@ do
     DEFAULT_MIN_ADMIN_RANK = 1,
   }
   _G.FundraiserDB = {
-    event = { name = "X", target = "Bank Alt" },
+    event = { name = "X" },
     contributions = { { id = "1" } },
     presence = { g1 = { lastHello = 1 } },
     reminder = { lastDismissedAt = 1 },
@@ -303,50 +300,14 @@ do
   assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 1, "reset restores config rank")
 end
 
--- Scenario: target prefs persist in the Store and ResetAll clears them
+-- Scenario: legacy Target page keys are dropped on load
 do
-  -- Given a fresh Store
-  Store:ResetAll()
-  local TP = Fundraiser.Domain.TargetPrefs
-  -- When ignoring an item and setting a minimum, then saving
-  local prefs = Store:GetTargetPrefs()
-  TP.Ignore(prefs, 4306, "Silk Cloth")
-  TP.SetMinValue(prefs, 2500)
-  Store:SetTargetPrefs(prefs)
-  -- Then reading back gives the same values
-  local back = Store:GetTargetPrefs()
-  assert_eq(TP.IsIgnored(back, 4306), true, "target prefs: ignore kept")
-  assert_eq(back.minValue, 2500, "target prefs: min value kept")
-  -- And garbage in the saved table is repaired on read
-  Store.db.target = { ignored = { [0] = "bad" }, minValue = "x" }
-  assert_eq(next(Store:GetTargetPrefs().ignored), nil, "target prefs: garbage dropped")
-  -- And ResetAll clears them
-  TP.Ignore(back, 1, "A")
-  Store:SetTargetPrefs(back)
-  Store:ResetAll()
-  assert_eq(next(Store:GetTargetPrefs().ignored), nil, "target prefs: reset clears ignore list")
-  assert_eq(Store:GetTargetPrefs().minValue, nil, "target prefs: reset clears min value")
-end
-
--- Scenario: the share-ignore-list setting is persisted and overlaid on Config.TARGET_IGNORE_SYNC
-do
-  Store:ResetAll()
-  -- Given no saved value, the Config file default (off) applies
-  assert_eq(Store:GetSettings().shareIgnore, false, "shareIgnore defaults to the file default")
-  assert_eq(Fundraiser.Config.TARGET_IGNORE_SYNC, false, "sync flag off by default")
-  -- When saving it on next to valid defaults
-  local saved = Store:SetSettings({ defaultReminderInterval = 3600, defaultMinAdminRank = 1, shareIgnore = true })
-  assert_eq(saved.shareIgnore, true, "normalize keeps shareIgnore")
-  assert_eq(Fundraiser.Config.TARGET_IGNORE_SYNC, true, "config overlay shareIgnore")
-  -- And a save that omits it keeps the choice
-  Store:SetSettings({ defaultReminderInterval = 7200, defaultMinAdminRank = 1 })
-  assert_eq(Store:GetSettings().shareIgnore, true, "omitted shareIgnore keeps stored value")
-  -- And non-boolean input is false
-  assert_eq(Settings.Normalize({ defaultReminderInterval = 60, defaultMinAdminRank = 0, shareIgnore = "yes" }).shareIgnore, false, "non-boolean shareIgnore is false")
-  -- And reset restores the file default
-  Store:ResetAll()
-  assert_eq(Store:GetSettings().shareIgnore, false, "reset clears shareIgnore")
-  assert_eq(Fundraiser.Config.TARGET_IGNORE_SYNC, false, "reset clears sync overlay")
+  _G.FundraiserDB = { target = { minValue = 5 }, sharedIgnore = { [1] = {} }, lots = { { id = "x" } } }
+  Store.db = nil
+  Store:Load()
+  assert_eq(Store.db.target, nil, "legacy target prefs dropped")
+  assert_eq(Store.db.sharedIgnore, nil, "legacy shared ignore dropped")
+  assert_eq(Store.db.lots, nil, "legacy lots dropped")
 end
 
 -- Scenario: backupOnly setting is normalized, persisted, and overlaid on Config

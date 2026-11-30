@@ -1,11 +1,10 @@
 ## Interface: 16001
 ## Title: Fundraiser
-## Notes: Help fund guild and group events - mailbox reminders, donation ledger, target inbox assist.
+## Notes: Help fund guild events - guild vault donation ledger and donation reminders.
 ## Author: GauteR
 ## Version: @project-version@
 ## DefaultState: enabled
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
-## OptionalDeps: TradeSkillMaster, Auctionator
 ## SavedVariables: FundraiserDB
 
 Config.lua
@@ -18,31 +17,15 @@ Domain/AdminSummary.lua
 Domain/LedgerView.lua
 Domain/Reminder.lua
 Domain/Ledger.lua
-Domain/ItemLots.lua
-Domain/SaleAdvice.lua
-Domain/TargetPrefs.lua
-Domain/SharedIgnore.lua
-Domain/TargetView.lua
-Domain/ActionQueue.lua
 Domain/ShellPages.lua
-Domain/BulkPlan.lua
 Application/UseCases.lua
 Adapters/Codec.lua
 Adapters/Store.lua
 Adapters/Roster.lua
-Adapters/Pricing.lua
-Adapters/BagAssist.lua
 Adapters/ThinGuildSync.lua
-Adapters/Mail.lua
-Adapters/Auction.lua
-Adapters/SaleRecorder.lua
-Adapters/AuctionPost.lua
-Adapters/MailboxReminder.lua
 Adapters/Debug.lua
 Core.lua
 UI/Reminder.lua
 UI/Window.lua
 UI/Ledger.lua
-UI/Target.lua
-UI/WindowAutoOpen.lua
 UI/Options.lua

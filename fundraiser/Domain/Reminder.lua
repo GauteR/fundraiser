@@ -1,4 +1,4 @@
--- Domain: when to show the mailbox donation reminder.
+-- Domain: when to show the donation reminder.
 Fundraiser = Fundraiser or {}
 Fundraiser.Domain = Fundraiser.Domain or {}
 
@@ -10,9 +10,8 @@ Fundraiser.Domain.Reminder = Reminder
   - there is an active event
   - enough time has passed since lastDismissedAt for this event window
 
-  After mailing the target (lastDismissedAt), the next window opens at
-  lastDismissedAt + intervalSeconds. UI shows the popup while the mailbox
-  is open and hides it on MAIL_CLOSED.
+  After a dismissal (lastDismissedAt), the next window opens at
+  lastDismissedAt + intervalSeconds.
 ]]
 function Reminder.ShouldRemind(now, event, state)
   now = tonumber(now) or 0

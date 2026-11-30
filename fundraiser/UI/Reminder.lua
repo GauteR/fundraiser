@@ -78,7 +78,7 @@ end
 function Reminder:ShowForEvent(event)
   local f = self:EnsureFrame()
   local guild = (Fundraiser.Adapters.Roster:GetGuildName()) or "Guild"
-  f.text:SetText(Fundraiser:T("REMINDER_FMT", guild, event.name, event.target))
+  f.text:SetText(Fundraiser:T("REMINDER_FMT", guild, event.name))
   self:AnchorToMailbox()
   f:Show()
 end

@@ -128,7 +128,7 @@ function Ledger:UpdateMenu()
   end
 end
 
--- Manual donations: the donation target and officers (mail/AH rows stay target-only).
+-- Manual donations: officers only.
 function Ledger:CanAddDonation()
   if not (Fundraiser.Config and Fundraiser.Config.LEDGER) then
     return false
@@ -277,7 +277,7 @@ function Ledger:Attach(shell)
   return f
 end
 
--- "Add donation" page: donor, amount in gold/silver/copper, optional note. Reachable for officers and the donation target.
+-- "Add donation" page: donor, amount in gold/silver/copper, optional note. Reachable for officers.
 function Ledger:AttachDonation(shell)
   local p = CreateFrame("Frame", "FundraiserDonationPanel", shell)
   p:SetPoint("TOPLEFT", shell, "TOPLEFT", Fundraiser.UI.Window.NAV_W, -Fundraiser.UI.Window.HEADER_H)
@@ -538,7 +538,7 @@ function Ledger:Refresh()
 end
 
 -- Called whenever ledger rows change. Redraws the page only while it is on screen, and folds a
--- burst of changes (a mailbox full of donations) into one refresh on the next frame.
+-- burst of changes (many donations at once) into one refresh on the next frame.
 function Ledger:RefreshIfVisible()
   if not (Fundraiser.Config and Fundraiser.Config.LEDGER_AUTO_REFRESH) then
     return

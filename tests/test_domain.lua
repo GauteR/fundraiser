@@ -10,7 +10,6 @@ dofile(repo .. "/fundraiser/Domain/Rank.lua")
 dofile(repo .. "/fundraiser/Domain/Roles.lua")
 dofile(repo .. "/fundraiser/Domain/Reminder.lua")
 dofile(repo .. "/fundraiser/Domain/Ledger.lua")
-dofile(repo .. "/fundraiser/Domain/SaleAdvice.lua")
 dofile(repo .. "/fundraiser/Application/UseCases.lua")
 dofile(repo .. "/fundraiser/Adapters/Codec.lua")
 
@@ -102,16 +101,15 @@ do
   assert_eq(legacyEv.goalCopper, 0, "legacy missing goalCopper -> 0")
 end
 
--- Scenario: Role gates for target / officers / members
+-- Scenario: Role gates for officers / members
 do
-  -- Given an active event with target Bank Alt and Config DEFAULT_MIN_ADMIN_RANK
+  -- Given an active event and Config DEFAULT_MIN_ADMIN_RANK
   -- When checking view/write/manage
-  -- Then target and officers pass; members fail
-  assert_true(Roles.IsDonationTarget(ev, "Bank Alt"), "target")
+  -- Then officers pass; members fail
   assert_true(Roles.CanViewLedger(ev, 0, "GM"), "officer view")
   assert_true(not Roles.CanViewLedger(ev, 5, "Grunt"), "member no ledger")
-  assert_true(Roles.CanWriteLedger(ev, "Bank Alt"), "target write")
-  assert_true(not Roles.CanWriteLedger(ev, "GM"), "officer no write")
+  assert_true(Roles.CanWriteLedger(ev, "GM", 0), "officer write")
+  assert_true(not Roles.CanWriteLedger(ev, "Grunt", 5), "member no write")
   assert_true(Roles.CanManageFundraiser(0, ev), "GM manages")
   assert_true(Roles.CanManageFundraiser(1, ev), "officer manages")
   assert_true(not Roles.CanManageFundraiser(2, ev), "member no manage")
@@ -120,28 +118,9 @@ do
   assert_true(not Roles.CanManageFundraiser(2, nil), "default minAdmin blocks rank 2")
 end
 
--- Scenario: Donation target never sees mailbox reminder
+-- Scenario: Backup-only member never sees the reminder
 do
-  -- Given active event and player is the donation target
-  -- When evaluating ShouldShowReminder
-  local should = UC.ShouldShowReminder({
-    getEvent = function()
-      return ev
-    end,
-    getReminderState = function()
-      return {}
-    end,
-    getPlayerName = function()
-      return "Bank Alt"
-    end,
-  }, 100)
-  -- Then reminder is suppressed
-  assert_true(not should, "no reminder on target")
-end
-
--- Scenario: Backup-only member never sees mailbox reminder
-do
-  -- Given an active event and a non-target player who opted into "Only backup"
+  -- Given an active event and a player who opted into "Only backup"
   local function deps(backupOnly)
     return {
       getEvent = function()
@@ -188,7 +167,7 @@ do
   assert_eq(Ledger.TotalCopper(merged), 650, "merge total")
 end
 
--- Scenario: Only donation target may append ledger rows
+-- Scenario: Only officers may add manual ledger rows
 do
   -- Given empty local store and active event
   local storedList = {}
@@ -203,28 +182,24 @@ do
       storedList = list
     end,
   }
-  -- When a non-target appends
-  local entry, err = UC.AppendLedgerEntry(deps, {
-    kind = "mail",
+  -- When a member adds one
+  local entry, err = UC.AddManualDonation(deps, {
     name = "Donor",
     copper = 10,
     detail = "hi",
-    at = 9,
-  }, { name = "GM" })
+  }, { name = "Grunt", rankIndex = 5, now = 9 })
   -- Then rejected
-  assert_eq(entry, nil, "reject non-target write")
-  assert_eq(err, "not_target", "not_target")
+  assert_eq(entry, nil, "reject member write")
+  assert_eq(err, "not_allowed", "not_allowed")
 
-  -- When the donation target appends
-  entry = UC.AppendLedgerEntry(deps, {
-    kind = "mail",
+  -- When an officer adds one
+  entry = UC.AddManualDonation(deps, {
     name = "Donor",
     copper = 10,
     detail = "hi",
-    at = 9,
-  }, { name = "Bank Alt" })
+  }, { name = "GM", rankIndex = 0, now = 9 })
   -- Then accepted
-  assert_true(entry, "target append")
+  assert_true(entry, "officer add")
 
   -- When encoding/decoding that appended LEDGER row
   local decoded = Codec.Decode(Codec.EncodeLedgerEntry(entry, 0))
@@ -611,66 +586,6 @@ do
   assert_true(not Roles.IsFullCharacterName("Jane"), "first only rejected")
   assert_true(Roles.NamesEqual("Jane Doe", "jane  doe"), "collapse spaces")
   assert_true(Roles.NamesEqual("Jane Doe-Realm", "Jane Doe"), "strip realm")
-  local badTarget = Fundraiser.Domain.Event.Create({
-    name = "X",
-    target = "OnlyFirst",
-    goalCopper = 1000,
-    intervalSeconds = 3600,
-    minAdminRank = 0,
-  })
-  -- Then event create rejects incomplete target
-  assert_eq(badTarget, nil, "reject single-token target")
-end
-
--- Scenario: SaleAdvice picks vendor / AH / manual
-do
-  -- Given price pairs
-  -- When recommending
-  assert_eq(Fundraiser.Domain.SaleAdvice.Recommend(100, 100, 1, 0.05), "vendor", "vendor wins vs cut AH")
-  assert_eq(Fundraiser.Domain.SaleAdvice.Recommend(10, 100, 1, 0.05), "ah", "ah wins")
-  assert_eq(Fundraiser.Domain.SaleAdvice.Recommend(nil, nil, 1, 0.05), "manual", "manual when no prices")
-end
-
--- Scenario: the auction deposit lowers the AH net and can turn the advice to vendor
-do
-  local R = Fundraiser.Domain.SaleAdvice.Recommend
-  -- 1 x 100 AH, 5% cut: net 95; vendor 90 loses without a deposit, wins with a deposit of 10
-  local advice, vendorTotal, ahNet = R(90, 100, 1, 0.05)
-  assert_eq(advice, "ah", "deposit: AH wins without a deposit")
-  advice, vendorTotal, ahNet = R(90, 100, 1, 0.05, 10)
-  assert_eq(advice, "vendor", "deposit: vendor wins once the deposit is counted")
-  assert_eq(ahNet, 85, "deposit: AH net is reduced by the deposit")
-  assert_eq(vendorTotal, 90, "deposit: vendor total is unchanged")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 0)), 95, "deposit: zero changes nothing")
-  assert_eq(select(3, R(90, 100, 1, 0.05, nil)), 95, "deposit: nil changes nothing")
-  -- A deposit larger than the proceeds leaves nothing: net is clamped to 0, vendor wins
-  advice, vendorTotal, ahNet = R(5, 100, 1, 0.05, 500)
-  assert_eq(ahNet, 0, "deposit: net never goes below zero")
-  assert_eq(advice, "vendor", "deposit: vendor when the deposit eats the AH proceeds")
-  -- Without a vendor price the AH stays the only option, whatever the deposit
-  advice = R(nil, 100, 1, 0.05, 500)
-  assert_eq(advice, "ah", "deposit: AH stays when there is no vendor price")
-end
-
--- Scenario: the deposit is weighted by the chance the auction expires
-do
-  local R = Fundraiser.Domain.SaleAdvice.Recommend
-  -- 1 x 100 AH, 5% cut: net 95; deposit 10
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, 0.5)), 90, "expiry: half the deposit at 0.5")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, 1)), 85, "expiry: 1 is the full deposit")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, nil)), 85, "expiry: nil is the full deposit")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, 0)), 95, "expiry: 0 deducts nothing")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, 2)), 85, "expiry: above 1 is clamped to 1")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, -1)), 95, "expiry: below 0 is clamped to 0")
-  assert_eq(select(3, R(90, 100, 1, 0.05, 10, "x")), 85, "expiry: a non-number is the full deposit")
-  -- The weighted deposit can leave the AH ahead where the full deposit made vendor win
-  assert_eq((R(90, 100, 1, 0.05, 10)), "vendor", "expiry: full deposit sends it to vendor")
-  assert_eq((R(90, 100, 1, 0.05, 10, 0.2)), "ah", "expiry: low chance keeps the AH ahead")
-  -- Rounded to whole copper
-  assert_eq(select(3, R(1, 100, 1, 0.05, 5, 0.5)), 92, "expiry: weighted deposit is rounded")
-  -- Clamp and vendor rule still hold
-  assert_eq(select(3, R(5, 100, 1, 0.05, 500, 0.5)), 0, "expiry: net never goes below zero")
-  assert_eq((R(5, 100, 1, 0.05, 500, 0.5)), "vendor", "expiry: vendor when the weighted deposit eats the AH")
 end
 
 -- Scenario: FormatCopper embeds MoneyIcons (fallback when GetCoinTextureString is absent)

@@ -212,7 +212,7 @@ local function deps(opts)
   }
 end
 
-local event = { id = "e1", name = "Raid Fund", target = "Bank Alt", goalCopper = 5000 * G }
+local event = { id = "e1", name = "Raid Fund", goalCopper = 5000 * G }
 local rows = { row("1", "Amy Amy", 2 * G, 1), row("2", "Bob Bob", 3 * G, 2) }
 local archives = { { event = { id = "o", name = "Old" }, contributions = { row("9", "X", 4 * G, 1, "o") }, archivedAt = 9 } }
 
@@ -222,12 +222,6 @@ do
   assert_true(v ~= nil, "uc view: officer allowed " .. tostring(err))
   assert_eq(v.active.total, 5 * G, "uc view: active total")
   assert_eq(#v.archived, 1, "uc view: archive summary present")
-end
-
--- Scenario: donation target (non-officer) may view
-do
-  local v = UC.GetLedgerView(deps({ event = event, rows = rows, rank = 9, name = "Bank Alt" }))
-  assert_true(v ~= nil, "uc view: donation target allowed")
 end
 
 -- Scenario: regular member gets nothing
@@ -325,7 +319,7 @@ do
   assert_eq(top[1].name, "Bob Bob", "top: the rest remains")
 end
 
--- Scenario: manual donation on the donation target
+-- Scenario: manual donation by an officer
 do
   local store = {}
   local sent = {}
@@ -343,9 +337,9 @@ do
       sent[#sent + 1] = entry
     end,
   }
-  local target = { name = "Bank Alt", now = 500 }
+  local target = { name = "Some Officer", rankIndex = 1, now = 500 }
   local e, err = UC.AddManualDonation(d, { name = "Donor One", copper = 12 * G, detail = "traded in person" }, target)
-  assert_true(e ~= nil, "manual: target may add " .. tostring(err))
+  assert_true(e ~= nil, "manual: officer may add " .. tostring(err))
   assert_eq(e.kind, "manual", "manual: kind")
   assert_eq(e.eventId, "e1", "manual: stamped with active event")
   assert_eq(e.at, 500, "manual: timestamp from actor")
@@ -365,9 +359,6 @@ do
   local x, xerr = UC.AddManualDonation(d, { name = "Donor", copper = 5 }, { name = "Plain Member", rankIndex = 9, now = 3 })
   assert_eq(x, nil, "manual: members may not add")
   assert_eq(xerr, "not_allowed", "manual: not allowed reason")
-  local mail, merr = UC.AppendLedgerEntry(d, { kind = "mail", name = "X", copper = 5, at = 4 }, { name = "Some Officer", rankIndex = 1 })
-  assert_eq(mail, nil, "mail/AH rows stay target-only")
-  assert_eq(merr, "not_target", "mail/AH not target reason")
   assert_eq(select(2, UC.AddManualDonation(d, { name = "", copper = 5 }, target)), "bad_name", "manual: name required")
   assert_eq(select(2, UC.AddManualDonation(d, { name = "A B", copper = 0 }, target)), "bad_copper", "manual: amount required")
   assert_eq(select(2, UC.AddManualDonation(d, { name = "A B", copper = -3 }, target)), "bad_copper", "manual: negative amount")
