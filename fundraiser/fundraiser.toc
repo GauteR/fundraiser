@@ -17,6 +17,7 @@ Domain/AdminSummary.lua
 Domain/LedgerView.lua
 Domain/Reminder.lua
 Domain/Ledger.lua
+Domain/GuildBankLog.lua
 Domain/ShellPages.lua
 Application/UseCases.lua
 Adapters/Codec.lua

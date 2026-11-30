@@ -368,6 +368,24 @@ function Ledger:AttachDonation(shell)
     Fundraiser.UI.Window:ShowLedger()
   end)
 
+  -- Officers: import the guild money log (needs the guild bank open).
+  local importHelp = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  importHelp:SetPoint("TOPLEFT", add, "BOTTOMLEFT", 0, -28)
+  importHelp:SetWidth(PANEL_W - 2 * MARGIN)
+  importHelp:SetJustifyH("LEFT")
+  importHelp:SetWordWrap(true)
+  importHelp:SetText(Fundraiser:T("DONATION_IMPORT_HELP"))
+  local import = CreateFrame("Button", "FundraiserDonationImportButton", p, "UIPanelButtonTemplate")
+  import:SetSize(160, 24)
+  import:SetPoint("TOPLEFT", importHelp, "BOTTOMLEFT", 0, -8)
+  import:SetText(Fundraiser:T("BTN_IMPORT_BANK_LOG"))
+  import:SetScript("OnClick", function()
+    local GuildBank = Fundraiser.Adapters.GuildBank
+    if GuildBank and GuildBank.RequestImport then
+      GuildBank:RequestImport()
+    end
+  end)
+
   self.donationFrame = p
 end
 

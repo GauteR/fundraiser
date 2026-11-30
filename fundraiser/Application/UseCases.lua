@@ -320,6 +320,43 @@ function UC.RecordBankDonation(deps, deposit, actor)
   })
 end
 
+-- Officer import of the guild money log: adds a guildbank row for every deposit in the event that
+-- is not in the ledger yet (same id as the donor's own row, so those merge). lines: see
+-- Domain/GuildBankLog.lua. Returns { added, known, skipped } | nil, reason.
+function UC.ImportBankLog(deps, lines, actor, now)
+  local Roles = Domain().Roles
+  local Ledger = Domain().Ledger
+  actor = actor or {}
+  local event = deps.getEvent and deps.getEvent() or nil
+  if not event then
+    return nil, "no_event"
+  end
+  if not Roles.CanManageFundraiser(actor.rankIndex, event) then
+    return nil, "not_allowed"
+  end
+  local result = { added = 0, known = 0, skipped = 0 }
+  local publishedAt = tonumber(event.publishedAt) or 0
+  for _, deposit in ipairs(Domain().GuildBankLog.ToDeposits(lines, now)) do
+    if publishedAt > 0 and deposit.at < publishedAt then
+      result.skipped = result.skipped + 1
+    else
+      local _, changed = appendEntry(deps, event, {
+        id = Ledger.GuildBankId(deposit.name, deposit.copper, deposit.at),
+        kind = "guildbank",
+        name = Roles.DisplayName(deposit.name) or deposit.name,
+        copper = deposit.copper,
+        at = deposit.at,
+      })
+      if changed then
+        result.added = result.added + 1
+      else
+        result.known = result.known + 1
+      end
+    end
+  end
+  return result
+end
+
 -- Mesh merge: every installed client stores the id-union replica.
 -- UI still gates view via Roles.CanViewLedger. Addon messages are not signed;
 -- a malicious peer can forge rows (documented in SYNC.md).
