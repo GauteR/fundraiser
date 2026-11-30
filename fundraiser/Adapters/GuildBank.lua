@@ -63,6 +63,76 @@ function GuildBank:OnDeposit(amount)
   end
 end
 
+local function chat(key, ...)
+  if DEFAULT_CHAT_FRAME then
+    DEFAULT_CHAT_FRAME:AddMessage(Fundraiser:T("CHAT_PREFIX") .. Fundraiser:T(key, ...))
+  end
+end
+
+-- The money log as lines for Domain/GuildBankLog (what the client has loaded right now), or nil
+-- when the client has no such API. Unverified on Forever: GetGuildBankMoneyTransaction returns
+-- type, name, amount, years, months, days, hours.
+function GuildBank:ReadMoneyLog()
+  if type(_G.GetNumGuildBankMoneyTransactions) ~= "function" or type(_G.GetGuildBankMoneyTransaction) ~= "function" then
+    return nil
+  end
+  local lines = {}
+  for i = 1, _G.GetNumGuildBankMoneyTransactions() or 0 do
+    local kind, name, amount, years, months, days, hours = _G.GetGuildBankMoneyTransaction(i)
+    if not (issecretvalue and (issecretvalue(kind) or issecretvalue(name) or issecretvalue(amount))) then
+      lines[#lines + 1] = { type = kind, name = name, copper = amount, years = years, months = months, days = days, hours = hours }
+    end
+  end
+  return lines
+end
+
+local function runImport()
+  local lines = GuildBank:ReadMoneyLog()
+  if not lines then
+    chat("CHAT_BANK_IMPORT_NO_API")
+    return
+  end
+  local Sync = Fundraiser.Adapters.ThinGuildSync
+  local Roster = Fundraiser.Adapters.Roster
+  local result, err = Fundraiser.Application.UseCases.ImportBankLog(
+    Sync:StoreDeps(),
+    lines,
+    { name = Roster:GetPlayerName(), rankIndex = Roster:GetPlayerRankIndex() },
+    now()
+  )
+  if not result then
+    chat(err == "not_allowed" and "CHAT_DONATION_NOT_ALLOWED" or "STATUS_NO_EVENT")
+    return
+  end
+  chat("CHAT_BANK_IMPORT_DONE_FMT", result.added, result.known, result.skipped)
+end
+
+-- Officer action: ask the client for the money log and import it once it has arrived.
+function GuildBank:RequestImport()
+  if not bankFrameShown() then
+    chat("CHAT_BANK_IMPORT_NEED_BANK")
+    return
+  end
+  if type(_G.QueryGuildBankLog) ~= "function" then
+    runImport()
+    return
+  end
+  if not self.logFrame then
+    local frame = CreateFrame("Frame", "FundraiserGuildBankLogFrame")
+    frame:RegisterEvent("GUILDBANKLOG_UPDATE")
+    frame:SetScript("OnEvent", function()
+      if GuildBank.importPending then
+        GuildBank.importPending = false
+        runImport()
+      end
+    end)
+    self.logFrame = frame
+  end
+  self.importPending = true
+  -- The money log is the tab after the last item tab.
+  _G.QueryGuildBankLog((_G.MAX_GUILDBANK_TABS or 6) + 1)
+end
+
 function GuildBank:Initialize()
   if self.initialized then
     return
