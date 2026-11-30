@@ -1,4 +1,4 @@
--- Pure Lua tests for the player name the roles gate compares with the event target.
+-- Pure Lua tests for the player name the roles gate compares.
 -- Style: Given / When / Then scenarios.
 -- Real Forever values (observed in the client): UnitName("player") and UnitFullName("player")
 -- both return "First", "Last" as two values; GetUnitName("player", true) returns "First Last".
@@ -34,11 +34,7 @@ do
   end
   UnitFullName = UnitName
   assert_eq(Roster:GetPlayerName(), "Neema Miststalker", "forever: full First Last name")
-  assert_eq(
-    Roles.IsDonationTarget({ target = "Neema Miststalker" }, Roster:GetPlayerName()),
-    true,
-    "forever: the donation target is recognised"
-  )
+  assert_eq(Roles.NamesEqual("Neema Miststalker", Roster:GetPlayerName()), true, "forever: name compares equal")
 end
 
 -- Scenario: without GetUnitName the last name comes from the second return value

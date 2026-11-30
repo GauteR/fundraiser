@@ -15,7 +15,6 @@ function AdminSummary.EventStatus(event)
     return {
       hasEvent = false,
       name = "",
-      target = "",
       intervalHours = 0,
       revision = 0,
       publisher = "",
@@ -26,7 +25,6 @@ function AdminSummary.EventStatus(event)
   return {
     hasEvent = true,
     name = event.name or "",
-    target = event.target or "",
     intervalHours = (tonumber(event.intervalSeconds) or 0) / 3600,
     revision = tonumber(event.revision) or 0,
     publisher = event.publisher or "",

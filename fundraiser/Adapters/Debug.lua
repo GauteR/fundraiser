@@ -34,18 +34,14 @@ function Debug:Inject(payload, sender)
   return true
 end
 
--- asMe: make the local player the donation target (to try Add donation / target UI solo).
-function Debug:SeedEvent(asMe)
+function Debug:SeedEvent()
   local Event = Fundraiser.Domain.Event
   local Store = Fundraiser.Adapters.Store
   local current = Store:GetEvent()
   local revision = current and ((tonumber(current.revision) or 0) + 1) or 1
-  -- Default keeps the target off the local player so MAIL_SHOW reminders still appear while solo-testing.
-  local target = "Bank Alt"
   local event, err = Event.Create({
     id = "debug-event",
     name = "Debug Tabard Fund",
-    target = target,
     goal = "Solo debug seed",
     goalCopper = 100000,
     intervalSeconds = 60,
@@ -58,12 +54,8 @@ function Debug:SeedEvent(asMe)
     Print(Fundraiser:T("CHAT_DEBUG_FAIL", tostring(err)))
     return nil
   end
-  if asMe then
-    -- Event.Create requires "First Last"; set the target afterwards so a one-word name works too.
-    event.target = Fundraiser.Adapters.Roster:GetPlayerName() or event.target
-  end
   Store:SetEvent(event)
-  Print(Fundraiser:T("CHAT_DEBUG_SEEDED", event.name, event.target, tostring(event.intervalSeconds)))
+  Print(Fundraiser:T("CHAT_DEBUG_SEEDED", event.name, tostring(event.intervalSeconds)))
   return event
 end
 
@@ -111,7 +103,7 @@ function Debug:FakeEvent(asRank)
 end
 
 function Debug:FakeLedger(kind, name, copper, detail)
-  kind = kind or "mail"
+  kind = kind or "manual"
   name = name or "DebugDonor"
   copper = tonumber(copper) or 12345
   detail = detail or "debug"
@@ -137,9 +129,8 @@ function Debug:FakeLedger(kind, name, copper, detail)
     return
   end
   local Codec = Fundraiser.Adapters.Codec
-  -- Mesh accepts any guild peer as relay sender; use target name for realism.
-  local sender = event.target or name
-  if self:Inject(Codec.EncodeLedgerEntry(entry), sender) then
+  -- Mesh accepts any guild peer as relay sender.
+  if self:Inject(Codec.EncodeLedgerEntry(entry), name) then
     Print(Fundraiser:T("CHAT_DEBUG_LEDGER", kind, name, Fundraiser.FormatCopper(copper)))
   end
 end
@@ -223,10 +214,8 @@ function Debug:PrintAccess()
   local event = Store:GetEvent()
   local rank = Roster:GetPlayerRankIndex()
   local manage = Roles.CanManageFundraiser(rank, event) and "yes" or "no"
-  local target = Roles.IsDonationTarget(event, Roster:GetPlayerName()) and "yes" or "no"
   local adminUi = Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi() and "yes" or "no"
-  local targetUi = Fundraiser.CanOpenTargetUi and Fundraiser:CanOpenTargetUi() and "yes" or "no"
-  Print(Fundraiser:T("CHAT_DEBUG_ACCESS", tostring(rank), manage, target, adminUi, targetUi))
+  Print(Fundraiser:T("CHAT_DEBUG_ACCESS", tostring(rank), manage, adminUi))
 end
 
 -- Simulate a non-officer: high rank index, then try opening admin UI (should refuse).
@@ -265,26 +254,16 @@ function Debug:Handle(msg)
   rest = rest or ""
 
   if cmd == "seed" then
-    self:SeedEvent(rest:lower():match("^me") ~= nil)
+    self:SeedEvent()
   elseif cmd == "hello" then
     local name, guid = rest:match("^(%S+)%s*(%S*)$")
     self:FakeHello(name ~= "" and name or nil, guid ~= "" and guid or nil)
   elseif cmd == "event" then
     local rank = rest:match("^(%d+)")
     self:FakeEvent(rank)
-  elseif cmd == "ledger" or cmd == "donate" or cmd == "mail" or cmd == "ah" then
-    local kind = "mail"
-    if cmd == "ah" then
-      kind = "ah"
-    elseif cmd == "ledger" then
-      local k = rest:match("^(%S+)")
-      if k == "ah" or k == "mail" then
-        kind = k
-        rest = rest:gsub("^%S+%s*", "")
-      end
-    end
+  elseif cmd == "ledger" or cmd == "donate" then
     local name, copper, detail = rest:match("^(%S+)%s*(%S*)%s*(.*)$")
-    self:FakeLedger(kind, name ~= "" and name or nil, copper, detail ~= "" and detail or nil)
+    self:FakeLedger("manual", name ~= "" and name or nil, copper, detail ~= "" and detail or nil)
   elseif cmd == "digest" then
     self:FakeDigest()
   elseif cmd == "reminder" then

@@ -1,4 +1,4 @@
--- Domain: donation-target ledger with id-based merge (union / newer wins).
+-- Domain: guild donation ledger with id-based merge (union / newer wins).
 Fundraiser = Fundraiser or {}
 Fundraiser.Domain = Fundraiser.Domain or {}
 
@@ -16,7 +16,7 @@ end
 function Ledger.CreateEntry(fields)
   fields = fields or {}
   local kind = trim(fields.kind or "")
-  -- manual = donation entered by hand on the donation target (e.g. gold traded in person).
+  -- manual = donation entered by hand by an officer (e.g. gold traded in person).
   if kind ~= "mail" and kind ~= "ah" and kind ~= "manual" then
     return nil, "bad_kind"
   end

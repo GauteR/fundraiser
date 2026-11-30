@@ -63,13 +63,6 @@ function Roles.NamesEqual(a, b)
   return na ~= nil and nb ~= nil and na == nb
 end
 
-function Roles.IsDonationTarget(event, playerName)
-  if not event or not event.target then
-    return false
-  end
-  return Roles.NamesEqual(event.target, playerName)
-end
-
 -- Global Options/Config gate (event.minAdminRank is wire-only, ignored locally).
 function Roles.GetMinAdminRank()
   return (Fundraiser.Config and tonumber(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK)) or 0
@@ -81,38 +74,33 @@ function Roles.CanManageFundraiser(rankIndex, _event)
   return Rank.IsAdmin(rankIndex, Roles.GetMinAdminRank())
 end
 
-function Roles.CanViewLedger(event, rankIndex, playerName)
+-- Officers (and GM) may view the ledger.
+function Roles.CanViewLedger(event, rankIndex, _playerName)
   if not event then
     return false
-  end
-  if Roles.IsDonationTarget(event, playerName) then
-    return true
   end
   return Roles.CanManageFundraiser(rankIndex, event)
 end
 
--- Manual donations (entered by hand) may be added by the donation target and by officers.
--- Mail/AH rows stay target-only (CanWriteLedger); peers already accept ledger rows from officers.
-function Roles.CanAddManualDonation(event, rankIndex, playerName)
+-- Manual donations (entered by hand) may be added by officers.
+function Roles.CanAddManualDonation(event, rankIndex, _playerName)
   if not event then
     return false
-  end
-  if Roles.IsDonationTarget(event, playerName) then
-    return true
   end
   return Roles.CanManageFundraiser(rankIndex, event)
 end
 
-function Roles.CanWriteLedger(event, playerName)
-  return Roles.IsDonationTarget(event, playerName)
-end
-
-function Roles.CanAcceptLedgerFrom(event, senderName, senderRankIndex)
+-- Officers write ledger rows locally (guild bank rows are self-reported, see #119).
+function Roles.CanWriteLedger(event, _playerName, rankIndex)
   if not event then
     return false
   end
-  if Roles.IsDonationTarget(event, senderName) then
-    return true
+  return Roles.CanManageFundraiser(rankIndex, event)
+end
+
+function Roles.CanAcceptLedgerFrom(event, _senderName, senderRankIndex)
+  if not event then
+    return false
   end
   local Rank = Fundraiser.Domain.Rank
   return Rank.IsAdmin(senderRankIndex, Roles.GetMinAdminRank())
