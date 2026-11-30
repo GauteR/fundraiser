@@ -11,16 +11,51 @@ Fundraiser.Domain.Reminder = Reminder
   - enough time has passed since lastDismissedAt for this event window
 
   After a dismissal (lastDismissedAt), the next window opens at
-  lastDismissedAt + intervalSeconds.
+  lastDismissedAt + the effective interval (see EffectiveInterval).
 ]]
-function Reminder.ShouldRemind(now, event, state)
+-- Donor total as a share of the event goal sets how rare the popup gets:
+-- under 1% x1, under 5% x3, under 10% x10, 10% and above no popup. No goal means x1.
+-- Returns the interval in seconds, or nil when the popup should not show at all.
+function Reminder.EffectiveInterval(baseInterval, donorCopper, goalCopper)
+  baseInterval = tonumber(baseInterval) or 0
+  local goal = tonumber(goalCopper) or 0
+  local donor = tonumber(donorCopper) or 0
+  if goal <= 0 then
+    return baseInterval
+  end
+  -- Compare donor * 100 with goal * percent: no floating point percentages.
+  local scaled = donor * 100
+  if scaled >= goal * 10 then
+    return nil
+  elseif scaled >= goal * 5 then
+    return baseInterval * 10
+  elseif scaled >= goal * 1 then
+    return baseInterval * 3
+  end
+  return baseInterval
+end
+
+-- What this donor has given to the event (all ledger kinds, name compared like Roles.NamesEqual).
+function Reminder.DonorTotal(rows, donorName, eventId)
+  local Roles = Fundraiser.Domain.Roles
+  local sum = 0
+  for _, row in ipairs(rows or {}) do
+    if row.eventId == eventId and Roles.NamesEqual(row.name, donorName) then
+      sum = sum + (tonumber(row.copper) or 0)
+    end
+  end
+  return sum
+end
+
+-- donorCopper is optional: nil counts as 0 given (the base interval applies).
+function Reminder.ShouldRemind(now, event, state, donorCopper)
   now = tonumber(now) or 0
   if not event or not event.intervalSeconds then
     return false
   end
   state = state or {}
-  local interval = tonumber(event.intervalSeconds) or 0
-  if interval <= 0 then
+  local interval = Reminder.EffectiveInterval(event.intervalSeconds, donorCopper, event.goalCopper)
+  if not interval or interval <= 0 then
     return false
   end
 

@@ -167,6 +167,7 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua tests/test_roster_name.lua
   lua tests/test_guildbank_kind.lua
   lua tests/test_guildbank_record.lua
+  lua tests/test_popup_frequency.lua
 fi
 
 RELEASE_SH="$REPO_ROOT/.release/release.sh"

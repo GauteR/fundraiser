@@ -1,90 +1,175 @@
--- Reminder panel anchored beside the mailbox while it is open.
+-- Donation popup: centered, transparent background, icons, large outlined fonts, fades in and out.
+-- Shown by Adapters/PopupTrigger.lua (login and guild bank open); click dismisses it.
 Fundraiser = Fundraiser or {}
 Fundraiser.UI = Fundraiser.UI or {}
 
 local Reminder = {}
 Fundraiser.UI.Reminder = Reminder
 
--- Only MailFrame: Inbox/SendMail tabs hide while the mailbox stays open.
-local function mailIsOpen()
-  return MailFrame and MailFrame.IsShown and MailFrame:IsShown()
+local WIDTH, HEIGHT = 520, 150
+local OFFSET_Y = 180
+local ICON_SIZE = 52
+local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
+local GOLD = { 1, 0.82, 0 }
+
+-- Font objects derive from the game's own fonts so non-Latin glyphs keep working.
+local function makeFont(name, template, size, flags)
+  local font = _G[name] or CreateFont(name)
+  local source = _G[template]
+  if source and source.GetFont then
+    local path = source:GetFont()
+    if path then
+      font:SetFont(path, size, flags)
+      return font
+    end
+  end
+  if font.CopyFontObject and source then
+    font:CopyFontObject(source)
+  end
+  return font
 end
 
-local function mailAnchor()
-  if mailIsOpen() then
-    return MailFrame
+local function setBackground(tex)
+  tex:SetAllPoints()
+  tex:SetColorTexture(0, 0, 0, 0.35)
+  -- Soft fade towards the edges where the client supports gradients; flat tint otherwise.
+  if tex.SetGradient and CreateColor then
+    pcall(tex.SetGradient, tex, "HORIZONTAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.5))
   end
-  return nil
+end
+
+local function addLine(f, point, relPoint)
+  local line = f:CreateTexture(nil, "BORDER")
+  line:SetHeight(1)
+  line:SetPoint(point .. "LEFT", f, relPoint .. "LEFT", 40, 0)
+  line:SetPoint(point .. "RIGHT", f, relPoint .. "RIGHT", -40, 0)
+  line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.7)
+  return line
+end
+
+local function addIcon(f, texture, side)
+  local icon = f:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(ICON_SIZE, ICON_SIZE)
+  icon:SetPoint("CENTER", f, side, side == "LEFT" and 52 or -52, 6)
+  icon:SetTexture(texture)
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  return icon
 end
 
 function Reminder:EnsureFrame()
   if self.frame then
     return self.frame
   end
-  local f = CreateFrame("Frame", "FundraiserReminderFrame", UIParent, "BasicFrameTemplateWithInset")
-  f:SetSize(320, 140)
-  f:SetMovable(false)
+  local titleFont = makeFont("FundraiserPopupTitleFont", "GameFontNormalHuge", 26, "OUTLINE")
+  local subFont = makeFont("FundraiserPopupSubFont", "GameFontNormalLarge", 14, "OUTLINE")
+  local bodyFont = makeFont("FundraiserPopupBodyFont", "GameFontHighlightLarge", 16, "")
+  local smallFont = makeFont("FundraiserPopupSmallFont", "GameFontDisableSmall", 11, "")
+
+  local f = CreateFrame("Frame", "FundraiserReminderFrame", UIParent)
+  f:SetSize(WIDTH, HEIGHT)
+  f:SetPoint("CENTER", UIParent, "CENTER", 0, OFFSET_Y)
+  f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:EnableMouse(true)
+  f:SetAlpha(0)
   f:Hide()
 
-  if f.TitleText then
-    f.TitleText:SetText(Fundraiser:T("ADDON_NAME"))
-  end
+  setBackground(f:CreateTexture(nil, "BACKGROUND"))
+  addLine(f, "TOP", "TOP")
+  addLine(f, "BOTTOM", "BOTTOM")
+  addIcon(f, "Interface\\Icons\\INV_Misc_Coin_01", "LEFT")
+  addIcon(f, "Interface\\Icons\\INV_Misc_Bag_07", "RIGHT")
 
-  local text = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  text:SetPoint("TOPLEFT", 14, -30)
-  text:SetPoint("BOTTOMRIGHT", -14, 14)
-  text:SetJustifyH("LEFT")
-  text:SetJustifyV("TOP")
-  text:SetWordWrap(true)
-  f.text = text
+  local textLeft, textRight = 100, -100
+  f.sub = f:CreateFontString(nil, "ARTWORK")
+  f.sub:SetFontObject(subFont)
+  f.sub:SetTextColor(0.9, 0.9, 0.9)
+  f.sub:SetPoint("TOP", f, "TOP", 0, -14)
 
-  -- Fallback when MAIL_CLOSED is missing: hide if MailFrame is gone.
+  f.title = f:CreateFontString(nil, "ARTWORK")
+  f.title:SetFontObject(titleFont)
+  f.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", textLeft, -34)
+  f.title:SetPoint("TOPRIGHT", f, "TOPRIGHT", textRight, -34)
+  f.title:SetWordWrap(false)
+
+  f.body = f:CreateFontString(nil, "ARTWORK")
+  f.body:SetFontObject(bodyFont)
+  f.body:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -8)
+  f.body:SetPoint("TOPRIGHT", f.title, "BOTTOMRIGHT", 0, -8)
+  f.body:SetWordWrap(true)
+
+  f.progress = f:CreateFontString(nil, "ARTWORK")
+  f.progress:SetFontObject(smallFont)
+  f.progress:SetTextColor(0.7, 0.85, 1)
+  f.progress:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
+
+  f.hint = f:CreateFontString(nil, "ARTWORK")
+  f.hint:SetFontObject(smallFont)
+  f.hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 6)
+  f.hint:SetText(Fundraiser:T("REMINDER_DISMISS_HINT"))
+
+  f:SetScript("OnMouseDown", function()
+    Reminder:Hide()
+  end)
   f:SetScript("OnUpdate", function(self, elapsed)
-    if not self:IsShown() then
-      return
-    end
-    self._fundraiserTick = (self._fundraiserTick or 0) + elapsed
-    if self._fundraiserTick < 0.2 then
-      return
-    end
-    self._fundraiserTick = 0
-    if not mailIsOpen() then
-      Reminder:Hide()
-    end
+    Reminder:Tick(elapsed)
   end)
 
   self.frame = f
   return f
 end
 
-function Reminder:AnchorToMailbox()
-  local f = self:EnsureFrame()
-  f:ClearAllPoints()
-  local anchor = mailAnchor()
-  if anchor then
-    local right = anchor:GetRight()
-    local uiRight = UIParent and UIParent:GetRight()
-    if right and uiRight and (uiRight - right) < (f:GetWidth() + 24) then
-      f:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -8, 0)
-    else
-      f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 8, 0)
+-- Fade state machine: "in" -> "hold" -> "out" -> hidden. No animation API needed.
+function Reminder:Tick(elapsed)
+  local f = self.frame
+  if not f or not self.phase then
+    return
+  end
+  self.t = (self.t or 0) + elapsed
+  if self.phase == "in" then
+    f:SetAlpha(math.min(1, self.t / FADE_IN))
+    if self.t >= FADE_IN then
+      self.phase, self.t = "hold", 0
     end
-  else
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  elseif self.phase == "hold" then
+    if self.t >= HOLD then
+      self.phase, self.t = "out", 0
+    end
+  elseif self.phase == "out" then
+    f:SetAlpha(math.max(0, 1 - self.t / FADE_OUT))
+    if self.t >= FADE_OUT then
+      self:Hide()
+    end
   end
 end
 
-function Reminder:ShowForEvent(event)
+-- info: { donatedCopper } (optional), shown next to the event goal.
+function Reminder:ShowForEvent(event, info)
   local f = self:EnsureFrame()
   local guild = (Fundraiser.Adapters.Roster:GetGuildName()) or "Guild"
-  f.text:SetText(Fundraiser:T("REMINDER_FMT", guild, event.name))
-  self:AnchorToMailbox()
+  f.sub:SetText(Fundraiser:T("REMINDER_GUILD_FMT", guild))
+  f.title:SetText(event.name or "")
+  f.body:SetText(Fundraiser:T("REMINDER_BODY"))
+  local donated = info and tonumber(info.donatedCopper) or 0
+  local goal = tonumber(event.goalCopper) or 0
+  if donated > 0 and goal > 0 then
+    f.progress:SetText(Fundraiser:T("REMINDER_PROGRESS_FMT", Fundraiser.FormatCopper(donated), Fundraiser.FormatCopper(goal)))
+  elseif donated > 0 then
+    f.progress:SetText(Fundraiser:T("REMINDER_PROGRESS_NOGOAL_FMT", Fundraiser.FormatCopper(donated)))
+  elseif goal > 0 then
+    f.progress:SetText(Fundraiser:T("REMINDER_GOAL_FMT", Fundraiser.FormatCopper(goal)))
+  else
+    f.progress:SetText("")
+  end
+  f:SetAlpha(0)
   f:Show()
+  self.phase, self.t = "in", 0
 end
 
 function Reminder:Hide()
+  self.phase, self.t = nil, 0
   if self.frame then
+    self.frame:SetAlpha(0)
     self.frame:Hide()
   end
 end

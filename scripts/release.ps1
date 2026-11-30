@@ -232,7 +232,7 @@ if (-not $SkipTests) {
     Write-Error "lua not found on PATH. Install a Lua interpreter or pass -SkipTests."
   }
   Write-Host "==> Running tests"
-  foreach ($test in @("test_domain.lua", "test_options_settings.lua", "test_admin_summary.lua", "test_release_meta.lua", "test_shell_pages.lua", "test_roster_name.lua", "test_guildbank_kind.lua", "test_guildbank_record.lua")) {
+  foreach ($test in @("test_domain.lua", "test_options_settings.lua", "test_admin_summary.lua", "test_release_meta.lua", "test_shell_pages.lua", "test_roster_name.lua", "test_guildbank_kind.lua", "test_guildbank_record.lua", "test_popup_frequency.lua")) {
     & lua "tests/$test"
     if ($LASTEXITCODE -ne 0) {
       Write-Error "Tests failed ($test exit $LASTEXITCODE)."
