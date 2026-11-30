@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Target page: the manual unit AH price is entered as gold / silver / copper (three boxes) instead of a single copper number.
 
 ### Fixed
+- Auction sales: a protected (secret) system chat message no longer causes a Lua error; such messages are skipped. ([#114](https://github.com/GauteR/fundraiser/issues/114))
 - Ledger: an auction house payout was recorded more than once (extra "Retrieving data" rows). The mail is now recorded only after the client has loaded its real subject. Rows already saved are not removed.
 
 ### Added
