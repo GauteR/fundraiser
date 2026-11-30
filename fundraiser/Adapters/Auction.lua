@@ -57,6 +57,10 @@ function Auction:Initialize()
 end
 
 function Auction:OnSystemMessage(msg)
+  -- Secret strings (tainted execution) cannot be compared or matched; skip them.
+  if issecretvalue and issecretvalue(msg) then
+    return
+  end
   if type(msg) ~= "string" or msg == "" then
     return
   end
