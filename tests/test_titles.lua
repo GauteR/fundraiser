@@ -1,6 +1,6 @@
 -- Pure Lua tests for the silly donor titles.
 -- Style: Given / When / Then scenarios.
-local root = arg and arg[0] and arg[0]:match("(.+)[/\]") or "."
+local root = arg and arg[0] and arg[0]:match("(.+)[/\\]") or "."
 local repo = root .. "/.."
 
 dofile(repo .. "/fundraiser/Domain/Titles.lua")
