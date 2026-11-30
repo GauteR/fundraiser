@@ -98,10 +98,25 @@ function Roles.CanWriteLedger(event, _playerName, rankIndex)
   return Roles.CanManageFundraiser(rankIndex, event)
 end
 
-function Roles.CanAcceptLedgerFrom(event, _senderName, senderRankIndex)
+-- A donor may report their own guild bank deposit: the row's donor must be the reporting player.
+function Roles.CanSelfReport(event, donorName, playerName)
+  if not event then
+    return false
+  end
+  return Roles.NamesEqual(donorName, playerName)
+end
+
+-- Whether a LEDGER row sent by `senderName` should be trusted: officers may send any row, other
+-- members only their own guildbank row (sender equals donor). `entry` is optional.
+-- Not enforced on the mesh yet: relayed rows cannot be attributed to their original sender and
+-- messages are unauthenticated (docs/SYNC.md, #126).
+function Roles.CanAcceptLedgerFrom(event, senderName, senderRankIndex, entry)
   if not event then
     return false
   end
   local Rank = Fundraiser.Domain.Rank
-  return Rank.IsAdmin(senderRankIndex, Roles.GetMinAdminRank())
+  if Rank.IsAdmin(senderRankIndex, Roles.GetMinAdminRank()) then
+    return true
+  end
+  return entry ~= nil and entry.kind == "guildbank" and Roles.CanSelfReport(event, entry.name, senderName)
 end
