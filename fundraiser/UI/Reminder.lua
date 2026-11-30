@@ -6,7 +6,7 @@ Fundraiser.UI = Fundraiser.UI or {}
 local Reminder = {}
 Fundraiser.UI.Reminder = Reminder
 
-local WIDTH, HEIGHT = 520, 175
+local WIDTH, HEIGHT = 520, 195
 local OFFSET_Y = 180
 local ICON_SIZE = 52
 local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
@@ -165,6 +165,8 @@ function Reminder:ShowForEvent(event, info)
     end
   end
   lines[#lines + 1] = Fundraiser:T("REMINDER_DONATED_FMT", Fundraiser.FormatCopper(donated))
+  local titleKey = Fundraiser.Domain.Titles.KeyFor(donated)
+  lines[#lines + 1] = Fundraiser:T("REMINDER_TITLE_FMT", Fundraiser:T("TITLE_" .. titleKey))
   f.progress:SetText(table.concat(lines, "\n"))
   f:SetAlpha(0)
   f:Show()
