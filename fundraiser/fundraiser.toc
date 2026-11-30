@@ -24,6 +24,7 @@ Adapters/Store.lua
 Adapters/Roster.lua
 Adapters/ThinGuildSync.lua
 Adapters/GuildBank.lua
+Adapters/PopupTrigger.lua
 Adapters/Debug.lua
 Core.lua
 UI/Reminder.lua

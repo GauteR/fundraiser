@@ -37,7 +37,12 @@ L.CHAT_DEBUG_UNKNOWN = "Unknown debug command: %s"
 L.CHAT_DEBUG_HELP =
   "debug: help | seed | hello [Name] [guid] | event [rank] | ledger [Name] [copper] [detail] | digest | reminder | dismiss | presence | asrank <n|clear> | member | officer | access"
 
-L.REMINDER_FMT = "%s needs your aid for %s, please donate gold to the guild vault. Thank you. :-)"
+L.REMINDER_GUILD_FMT = "%s fundraiser"
+L.REMINDER_BODY = "Please donate gold to the guild vault. Every coin helps - thank you!"
+L.REMINDER_GOAL_FMT = "Goal: %s"
+L.REMINDER_PROGRESS_FMT = "You have given %s of the %s goal."
+L.REMINDER_PROGRESS_NOGOAL_FMT = "You have given %s so far."
+L.REMINDER_DISMISS_HINT = "Click to dismiss"
 
 L.WINDOW_TITLE = "Fundraiser"
 L.SECTION_EVENT = "Active event"

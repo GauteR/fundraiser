@@ -364,11 +364,16 @@ function UC.ShouldShowReminder(deps, now)
   local Reminder = Domain().Reminder
   local event = deps.getEvent and deps.getEvent() or nil
   local state = deps.getReminderState and deps.getReminderState() or {}
+  local me = deps.getPlayerName and deps.getPlayerName() or nil
   -- "Only backup" members keep the addon for sync and never get the popup.
   if deps.isBackupOnly and deps.isBackupOnly() then
     return false, event
   end
-  return Reminder.ShouldRemind(now, event, state), event
+  local donorTotal = 0
+  if event and deps.getContributions then
+    donorTotal = Reminder.DonorTotal(deps.getContributions(), me, event.id)
+  end
+  return Reminder.ShouldRemind(now, event, state, donorTotal), event
 end
 
 function UC.DismissReminder(deps, now, eventId)

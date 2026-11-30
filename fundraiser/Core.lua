@@ -228,6 +228,9 @@ eventFrame:SetScript("OnEvent", function(_, event)
   if Fundraiser.Adapters.GuildBank then
     Fundraiser.Adapters.GuildBank:Initialize()
   end
+  if Fundraiser.Adapters.PopupTrigger then
+    Fundraiser.Adapters.PopupTrigger:Initialize()
+  end
   if Fundraiser.Options and Fundraiser.Options.Initialize then
     Fundraiser.Options:Initialize()
   end
