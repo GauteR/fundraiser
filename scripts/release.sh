@@ -168,6 +168,7 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua tests/test_guildbank_kind.lua
   lua tests/test_guildbank_record.lua
   lua tests/test_popup_frequency.lua
+  lua tests/test_titles.lua
   lua tests/test_guildbank_import.lua
 fi
 

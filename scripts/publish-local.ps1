@@ -127,6 +127,7 @@ if (-not $SkipTests) {
     "test_guildbank_kind.lua",
     "test_guildbank_record.lua",
     "test_popup_frequency.lua",
+    "test_titles.lua",
     "test_guildbank_import.lua",
   )
   foreach ($test in $tests) {
