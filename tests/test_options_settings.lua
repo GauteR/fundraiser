@@ -31,51 +31,39 @@ local Store = Fundraiser.Adapters.Store
 
 -- Scenario: Normalize accepts valid Options defaults
 do
-  -- Given valid interval (seconds) and min admin rank
-  local raw = { defaultReminderInterval = 3600, defaultMinAdminRank = 2 }
+  -- Given a valid min admin rank
+  local raw = { defaultMinAdminRank = 2 }
   -- When normalizing
   local ok, err = Settings.Normalize(raw)
   -- Then values are kept as floored numbers
   assert_true(ok, "normalize ok")
   assert_eq(err, nil, "normalize no err")
-  assert_eq(ok.defaultReminderInterval, 3600, "interval kept")
+  assert_eq(ok.defaultReminderInterval, nil, "no interval setting")
   assert_eq(ok.defaultMinAdminRank, 2, "rank kept")
 end
 
--- Scenario: Normalize rejects invalid interval / rank
+-- Scenario: Normalize rejects invalid rank and drops the removed interval setting
 do
-  -- Given zero interval
-  local ok, err = Settings.Normalize({ defaultReminderInterval = 0, defaultMinAdminRank = 0 })
-  -- When/Then rejected as bad_interval
-  assert_eq(ok, nil, "reject zero interval")
-  assert_eq(err, "bad_interval", "zero interval err")
-
-  -- Given negative interval
-  ok, err = Settings.Normalize({ defaultReminderInterval = -1, defaultMinAdminRank = 0 })
-  assert_eq(ok, nil, "reject negative interval")
-
   -- Given negative rank
-  ok, err = Settings.Normalize({ defaultReminderInterval = 100, defaultMinAdminRank = -1 })
+  local ok, err = Settings.Normalize({ defaultMinAdminRank = -1 })
   assert_eq(ok, nil, "reject negative rank")
   assert_eq(err, "bad_rank", "negative rank err")
 
-  -- Given non-numeric interval
-  ok, err = Settings.Normalize({ defaultReminderInterval = "nope", defaultMinAdminRank = 1 })
-  assert_eq(ok, nil, "reject non-number interval")
+  -- Given a stale interval from an old SavedVariables
+  ok = Settings.Normalize({ defaultReminderInterval = 3600, defaultMinAdminRank = 1 })
+  -- Then it is ignored and not carried forward
+  assert_eq(ok.defaultReminderInterval, nil, "old interval dropped")
 end
 
 -- Scenario: ApplyToConfig overlays runtime Config used by Roles/reminders
 do
   -- Given file-like Config defaults
-  Fundraiser.Config.DEFAULT_REMINDER_INTERVAL = 86400
   Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK = 1
   -- When applying Options settings
   Settings.ApplyToConfig({
-    defaultReminderInterval = 7200,
     defaultMinAdminRank = 3,
   }, Fundraiser.Config)
   -- Then Config reflects Options values
-  assert_eq(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL, 7200, "apply interval")
   assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 3, "apply rank")
 end
 
@@ -88,17 +76,14 @@ do
     presence = {},
     reminder = {},
     settings = {
-      defaultReminderInterval = 1800,
       defaultMinAdminRank = 0,
     },
   }
-  Fundraiser.Config.DEFAULT_REMINDER_INTERVAL = 86400
   Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK = 1
   Store.db = nil
   -- When loading Store
   Store:Load()
   -- Then Config is overlaid from SV
-  assert_eq(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL, 1800, "load overlays interval")
   assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 0, "load overlays rank")
 end
 
@@ -107,25 +92,22 @@ do
   -- Given a loaded store (from previous scenario) with overlaid settings
   -- When saving valid settings
   local saved, saveErr = Store:SetSettings({
-    defaultReminderInterval = 900,
     defaultMinAdminRank = 2,
   })
   -- Then persist + Config update succeed
   assert_true(saved, "set settings")
   assert_eq(saveErr, nil, "set settings no err")
-  assert_eq(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL, 900, "set applies interval")
   assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 2, "set applies rank")
-  assert_eq(Store:GetSettings().defaultReminderInterval, 900, "get settings interval")
+  assert_eq(Store:GetSettings().defaultReminderInterval, nil, "no interval in settings")
 
   -- When saving invalid settings
   local bad, badErr = Store:SetSettings({
-    defaultReminderInterval = 0,
-    defaultMinAdminRank = 1,
+    defaultMinAdminRank = -1,
   })
   -- Then reject and leave Config unchanged
   assert_eq(bad, nil, "reject bad set")
-  assert_eq(badErr, "bad_interval", "bad set err")
-  assert_eq(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL, 900, "bad set leaves config")
+  assert_eq(badErr, "bad_rank", "bad set err")
+  assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 2, "bad set leaves config")
 end
 
 -- Scenario: Roles ignore event.minAdminRank and use global Config
@@ -252,7 +234,6 @@ end
 do
   -- Given populated SV and overlaid Config
   Fundraiser.ConfigFileDefaults = {
-    DEFAULT_REMINDER_INTERVAL = 86400,
     DEFAULT_MIN_ADMIN_RANK = 1,
   }
   _G.FundraiserDB = {
@@ -262,7 +243,6 @@ do
     reminder = { lastDismissedAt = 1 },
     settings = { defaultReminderInterval = 900, defaultMinAdminRank = 3 },
   }
-  Fundraiser.Config.DEFAULT_REMINDER_INTERVAL = 900
   Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK = 3
   Store.db = nil
   Store:Load()
@@ -294,9 +274,7 @@ do
   assert_eq(Store:GetEvent(), nil, "reset clears event")
   assert_eq(#Store:GetContributions(), 0, "reset clears ledger")
   assert_eq(next(Store:GetPresence()), nil, "reset clears presence")
-  assert_eq(Store:GetSettings().defaultReminderInterval, 86400, "reset settings fall back to file")
   assert_eq(Store:GetSettings().defaultMinAdminRank, 1, "reset settings rank fall back")
-  assert_eq(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL, 86400, "reset restores config interval")
   assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 1, "reset restores config rank")
 end
 
@@ -316,16 +294,16 @@ do
   -- Given no saved value, the file default applies
   assert_eq(Store:GetSettings().backupOnly, false, "backupOnly defaults to false")
   -- When saving backupOnly = true next to valid defaults
-  local saved = Store:SetSettings({ defaultReminderInterval = 3600, defaultMinAdminRank = 1, backupOnly = true })
+  local saved = Store:SetSettings({ defaultMinAdminRank = 1, backupOnly = true })
   -- Then it is kept, read back, and applied to Config
   assert_eq(saved.backupOnly, true, "normalize keeps backupOnly")
   assert_eq(Store:GetSettings().backupOnly, true, "store reads backupOnly")
   assert_eq(Fundraiser.Config.BACKUP_ONLY, true, "config overlay backupOnly")
   -- And omitting it on a later save keeps the stored choice
-  Store:SetSettings({ defaultReminderInterval = 7200, defaultMinAdminRank = 1 })
+  Store:SetSettings({ defaultMinAdminRank = 1 })
   assert_eq(Store:GetSettings().backupOnly, true, "omitted backupOnly keeps stored value")
   -- And a non-boolean value is treated as false
-  assert_eq(Settings.Normalize({ defaultReminderInterval = 60, defaultMinAdminRank = 0, backupOnly = "yes" }).backupOnly, false, "non-boolean backupOnly is false")
+  assert_eq(Settings.Normalize({ defaultMinAdminRank = 0, backupOnly = "yes" }).backupOnly, false, "non-boolean backupOnly is false")
   -- And IsBackupOnly needs both the feature flag and the setting
   assert_eq(Settings.IsBackupOnly({ BACKUP_ONLY_OPTION = true, BACKUP_ONLY = true }), true, "IsBackupOnly on")
   assert_eq(Settings.IsBackupOnly({ BACKUP_ONLY_OPTION = false, BACKUP_ONLY = true }), false, "feature flag off wins")
@@ -372,7 +350,7 @@ do
   assert_eq(Settings.BuildStatus({ guildName = "G" }).installBackup, 0, "status installBackup defaults to 0")
 end
 
--- Scenario: only admins edit the defaults (interval, min admin rank); #85
+-- Scenario: only admins edit the defaults (min admin rank); #85
 do
   -- Given the flag on, only an admin may edit; flag off lets everyone
   assert_eq(Settings.CanEditDefaults({ DEFAULTS_ADMIN_ONLY = true }, true), true, "admin edits defaults")
@@ -380,17 +358,16 @@ do
   assert_eq(Settings.CanEditDefaults({ DEFAULTS_ADMIN_ONLY = false }, false), true, "flag off: everyone edits")
   assert_eq(Fundraiser.Config.DEFAULTS_ADMIN_ONLY, true, "flag defaults to on")
 
-  -- And Store keeps the stored interval/rank when the actor is not an admin,
+  -- And Store keeps the stored rank when the actor is not an admin,
   -- but still saves the personal backupOnly choice
   Store:ResetAll()
-  Store:SetSettings({ defaultReminderInterval = 3600, defaultMinAdminRank = 1 })
+  Store:SetSettings({ defaultMinAdminRank = 1 })
   local savedCanOpen = Fundraiser.CanOpenAdminUi
   Fundraiser.CanOpenAdminUi = function()
     return false
   end
-  local result = Store:SetSettings({ defaultReminderInterval = 60, defaultMinAdminRank = 5, backupOnly = true })
+  local result = Store:SetSettings({ defaultMinAdminRank = 5, backupOnly = true })
   assert_true(result, "member save still succeeds")
-  assert_eq(Store:GetSettings().defaultReminderInterval, 3600, "member cannot change interval")
   assert_eq(Store:GetSettings().defaultMinAdminRank, 1, "member cannot change rank")
   assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 1, "member cannot change config rank")
   assert_eq(Store:GetSettings().backupOnly, true, "member can still opt into backup only")
@@ -399,8 +376,7 @@ do
   Fundraiser.CanOpenAdminUi = function()
     return true
   end
-  Store:SetSettings({ defaultReminderInterval = 60, defaultMinAdminRank = 2 })
-  assert_eq(Store:GetSettings().defaultReminderInterval, 60, "admin changes interval")
+  Store:SetSettings({ defaultMinAdminRank = 2 })
   assert_eq(Store:GetSettings().defaultMinAdminRank, 2, "admin changes rank")
 
   -- And flag off lets a member edit again
@@ -408,8 +384,8 @@ do
     return false
   end
   Fundraiser.Config.DEFAULTS_ADMIN_ONLY = false
-  Store:SetSettings({ defaultReminderInterval = 120, defaultMinAdminRank = 3 })
-  assert_eq(Store:GetSettings().defaultReminderInterval, 120, "flag off: member changes interval")
+  Store:SetSettings({ defaultMinAdminRank = 3 })
+  assert_eq(Store:GetSettings().defaultMinAdminRank, 3, "flag off: member changes rank")
   Fundraiser.Config.DEFAULTS_ADMIN_ONLY = true
   Fundraiser.CanOpenAdminUi = savedCanOpen
   Store:ResetAll()

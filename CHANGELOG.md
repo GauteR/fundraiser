@@ -21,9 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ledger recording from mail and auction sales, and item lots. Rows already saved stay readable.
 - The donation target character: events no longer have one, and officers add and view ledger rows. The EVENT message keeps an empty field in its place, so older clients still decode it.
 - The mailbox reminder popup. It is replaced by the popup described under Added.
+- The reminder interval setting (per event and in Options). The popup already gets rarer the more you give, so the base interval is now fixed at 24 hours (`Config.REMINDER_BASE_INTERVAL`). The EVENT message keeps the interval field so older clients still accept events; it is ignored on receive. Any saved interval is ignored.
 
 ### Changed
-- Settings -> AddOns -> Fundraiser: the Defaults (reminder interval and minimum admin rank) can only be changed by guild admins. Other members see them read-only with a hint. `Config.DEFAULTS_ADMIN_ONLY` turns it off. ([#85](https://github.com/GauteR/fundraiser/issues/85))
+- Settings -> AddOns -> Fundraiser: the Defaults (minimum admin rank) can only be changed by guild admins. Other members see them read-only with a hint. `Config.DEFAULTS_ADMIN_ONLY` turns it off. ([#85](https://github.com/GauteR/fundraiser/issues/85))
 
 ### Added
 - Silly donor titles shown in the popup under your donated total (Window Shopper up to Lord of the Vault, by gold given). Pure bling, no effect on anything else.

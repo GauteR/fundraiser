@@ -1,5 +1,5 @@
 -- Local cache (SavedVariables FundraiserDB) with cold-start tolerant defaults.
--- settings: Options overlays for reminder interval + min admin rank (applied onto Config).
+-- settings: Options overlays for min admin rank (applied onto Config).
 -- archives: capped history of replaced events (publish / remote EVENT with new id).
 -- resetEpoch: monotonic counter bumped on ledger/all wipe; stamped on HELLO/LEDGER/DIGEST/RESET.
 Fundraiser = Fundraiser or {}
@@ -26,7 +26,6 @@ end
 local function defaultSettingsFromConfig()
   local cfg = Fundraiser.Config or {}
   return {
-    defaultReminderInterval = tonumber(cfg.DEFAULT_REMINDER_INTERVAL) or 86400,
     defaultMinAdminRank = tonumber(cfg.DEFAULT_MIN_ADMIN_RANK) or 0,
     backupOnly = cfg.BACKUP_ONLY_DEFAULT == true,
   }
@@ -80,7 +79,6 @@ function Store:GetSettings()
   local stored = self.db.settings or {}
   local defaults = defaultSettingsFromConfig()
   return {
-    defaultReminderInterval = tonumber(stored.defaultReminderInterval) or defaults.defaultReminderInterval,
     defaultMinAdminRank = tonumber(stored.defaultMinAdminRank) or defaults.defaultMinAdminRank,
     backupOnly = (type(stored.backupOnly) == "boolean") and stored.backupOnly or defaults.backupOnly,
   }
@@ -96,7 +94,7 @@ function Store:SetSettings(raw)
   if raw.backupOnly == nil then
     raw.backupOnly = self:GetSettings().backupOnly
   end
-  -- Non-admins keep the stored interval/rank (only their personal choices are saved).
+  -- Non-admins keep the stored rank (only their personal choices are saved).
   -- Without the Core admin check (bare tests) nothing is restricted.
   local isAdmin = true
   if Fundraiser.CanOpenAdminUi then
@@ -104,7 +102,6 @@ function Store:SetSettings(raw)
   end
   if not Settings.CanEditDefaults(Fundraiser.Config, isAdmin) then
     local current = self:GetSettings()
-    raw.defaultReminderInterval = current.defaultReminderInterval
     raw.defaultMinAdminRank = current.defaultMinAdminRank
   end
   local normalized, err = Settings.Normalize(raw)
@@ -215,9 +212,6 @@ function Store:RestoreConfigFileDefaults()
   local file = Fundraiser.ConfigFileDefaults
   if not cfg or not file then
     return
-  end
-  if file.DEFAULT_REMINDER_INTERVAL ~= nil then
-    cfg.DEFAULT_REMINDER_INTERVAL = file.DEFAULT_REMINDER_INTERVAL
   end
   if file.DEFAULT_MIN_ADMIN_RANK ~= nil then
     cfg.DEFAULT_MIN_ADMIN_RANK = file.DEFAULT_MIN_ADMIN_RANK

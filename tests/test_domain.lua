@@ -42,7 +42,6 @@ do
     name = "Tabard",
     target = "Bank Alt",
     goalCopper = 100000,
-    intervalSeconds = 3600,
     minAdminRank = 1,
   })
   -- Then creation succeeds with numeric goal
@@ -56,7 +55,6 @@ do
     name = "Legacy",
     target = "Bank Alt",
     goalCopper = 0,
-    intervalSeconds = 3600,
     minAdminRank = 1,
   })
   assert_true(zeroOk, "create allows goalCopper 0")
@@ -70,7 +68,6 @@ do
   }, {
     name = "NoGoal",
     target = "Bank Alt",
-    intervalSeconds = 3600,
   }, { rankIndex = 0, name = "GM", now = 1 })
   assert_eq(pub, nil, "publish rejects missing goal")
   assert_eq(pubErr, "bad_goal", "publish bad_goal")
@@ -99,6 +96,22 @@ do
   local legacyEv = Codec.DecodeEvent(legacy)
   assert_true(legacyEv, "decode legacy event")
   assert_eq(legacyEv.goalCopper, 0, "legacy missing goalCopper -> 0")
+end
+
+-- Scenario: Codec EVENT field 6 is a legacy interval: fixed on encode, ignored on decode
+do
+  local Reminder = Fundraiser.Domain.Reminder
+  local parts = {}
+  for piece in (Codec.EncodeEvent(ev) .. "|"):gmatch("([^|]*)|") do
+    parts[#parts + 1] = piece
+  end
+  -- Then old peers still get a valid (>= 60s) interval
+  assert_eq(tonumber(parts[6]), Reminder.BaseInterval(), "field 6 carries the base interval")
+  -- And a peer's own interval value does not leak into the decoded event
+  parts[6] = "7200"
+  local decoded = Codec.DecodeEvent(table.concat(parts, "|"))
+  assert_true(decoded, "decode with legacy interval")
+  assert_eq(decoded.intervalSeconds, nil, "interval ignored on decode")
 end
 
 -- Scenario: Role gates for officers / members
@@ -363,7 +376,6 @@ do
     name = "Old",
     target = "Bank Alt",
     goalCopper = 50000,
-    intervalSeconds = 3600,
     minAdminRank = 1,
   })
   Store:SetEvent(oldEv)
@@ -401,7 +413,6 @@ do
     name = "New",
     target = "Bank Alt",
     goalCopper = 200000,
-    intervalSeconds = 7200,
   }, { rankIndex = 0, name = "GM", now = 50 })
   -- Then new id is active, ledger cleared, and old campaign is archived
   assert_true(published, "publish new event")
@@ -425,7 +436,6 @@ do
     name = "Solo Run",
     target = "Bank Alt",
     goalCopper = 10000,
-    intervalSeconds = 3600,
     minAdminRank = 1,
   })
   Store:SetEvent(oldEv)
@@ -488,7 +498,6 @@ do
     name = "Fresh",
     target = "Bank Alt",
     goalCopper = 20000,
-    intervalSeconds = 3600,
     minAdminRank = 1,
   })
   Store:SetEvent(fresh)
@@ -556,7 +565,6 @@ do
     name = "C",
     target = "Bank Alt",
     goalCopper = 1,
-    intervalSeconds = 60,
     minAdminRank = 0,
   })
   Store:SetEvent(ev)

@@ -53,7 +53,7 @@ local function makeDeps(opts)
       return opts.enabled ~= false
     end,
     getSettings = function()
-      return { defaultReminderInterval = 7200, defaultMinAdminRank = 3, backupOnly = state.backupOnly }
+      return { defaultMinAdminRank = 3, backupOnly = state.backupOnly }
     end,
     setSettings = function(raw)
       state.saves = state.saves + 1
@@ -79,11 +79,10 @@ do
   local deps, state, saved = makeDeps({ backupOnly = false })
   -- When toggling
   local outcome, value = UC.SetBackupOnlyFromCommand(deps, "")
-  -- Then it saves true, keeps interval and rank, sends HELLO, refreshes Options
+  -- Then it saves true, keeps the rank, sends HELLO, refreshes Options
   assert_eq(outcome, "changed", "toggle outcome")
   assert_eq(value, true, "toggle value")
   assert_eq(saved().backupOnly, true, "saved backupOnly")
-  assert_eq(saved().defaultReminderInterval, 7200, "interval kept")
   assert_eq(saved().defaultMinAdminRank, 3, "rank kept")
   assert_eq(state.hello, 1, "hello sent once")
   assert_eq(state.refreshed, 1, "options refreshed once")

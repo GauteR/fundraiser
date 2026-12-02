@@ -36,7 +36,6 @@ do
   local ev = {
     name = "Raid Fund",
     target = "Bank Alt",
-    intervalSeconds = 7200,
     revision = 3,
     publisher = "Officer One",
     goalCopper = 500000,
@@ -45,7 +44,7 @@ do
   local s = AdminSummary.EventStatus(ev)
   assert_eq(s.hasEvent, true, "event: hasEvent")
   assert_eq(s.name, "Raid Fund", "event: name")
-  assert_eq(s.intervalHours, 2, "event: interval hours")
+  assert_eq(s.revision, 3, "event: revision")
   assert_eq(s.goalCopper, 500000, "event: goalCopper")
   assert_eq(s.goalNote, "Tabards", "event: goalNote")
 end

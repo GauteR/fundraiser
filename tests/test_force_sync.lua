@@ -23,7 +23,7 @@ local Event = Fundraiser.Domain.Event
 local minRank = Fundraiser.Domain.Roles.GetMinAdminRank()
 
 local function makeEvent(name, publishedAt)
-  return Event.Create({ name = name, goalCopper = 10000, intervalSeconds = 3600, minAdminRank = minRank, revision = 1, publishedAt = publishedAt, publisher = "Officer" })
+  return Event.Create({ name = name, goalCopper = 10000, minAdminRank = minRank, revision = 1, publishedAt = publishedAt, publisher = "Officer" })
 end
 
 local function makeDeps(event, opts)

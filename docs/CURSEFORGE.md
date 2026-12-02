@@ -18,11 +18,11 @@ Officers publish a shared campaign. Members see a centered popup at login and wh
 ## Features
 
 - Admin window status dashboard: event card, progress toward goal, ledger status, raised-over-time chart; New event (+) and End event (-) on the event card
-- Publish a fundraiser event (name, required goal in gold, optional note, reminder interval); end an active campaign (archive + guild wipe) without publishing a replacement
+- Publish a fundraiser event (name, required goal in gold, optional note); end an active campaign (archive + guild wipe) without publishing a replacement
 - **Guild vault donations are recorded automatically** for every member with the addon, even with notifications off. Officers can import the guild money log to add members without the addon, and add donations by hand
 - **Donation popup**: centered and transparent, with icons and large fonts, shown after login and at the guild bank, with what remains until the goal and what you have donated, plus a silly title for how much you have given. It gets rarer the more you have given. An **Only backup** option in Settings turns it off for members who just want to help with backup (officers see them as Only backup)
 - One window with a left menu (Home / Ledger / Settings) and top-bar buttons. Ledger page (`/fundraiser ledger`): scrollable donation rows, total, previous campaigns as summary lines, and a **Set MOTD** menu entry for the guild message (raised vs goal + top contributor). It updates by itself as donations arrive
-- Settings -> AddOns -> Fundraiser: status, online installs, default reminder interval and global min admin rank (admins only; read-only for other members); admin Danger zone for cleanup / broadcast reset
+- Settings -> AddOns -> Fundraiser: status, online installs, global min admin rank (admins only; read-only for other members); admin Danger zone for cleanup / broadcast reset
 - Best-effort install presence (who is online with the addon)
 
 ## Install
@@ -38,7 +38,7 @@ Officers publish a shared campaign. Members see a centered popup at login and wh
 
 ## How to use
 
-1. Officers: Settings -> AddOns -> Fundraiser for default interval and min admin rank, then `/fundraiser` -> **New event** -> set fields (**Goal (gold)** required; interval overrides the default) -> **Publish event**. Use **End event** to archive and clear the active campaign for the guild without creating a new one.
+1. Officers: Settings -> AddOns -> Fundraiser for the min admin rank, then `/fundraiser` -> **New event** -> set fields (**Goal (gold)** required) -> **Publish event**. Use **End event** to archive and clear the active campaign for the guild without creating a new one.
 2. Members keep the addon installed and donate gold to the guild vault; it is recorded for them.
 3. Officers: open the guild bank, then **Add donation** -> **Import money log** to add deposits from members without the addon.
 
