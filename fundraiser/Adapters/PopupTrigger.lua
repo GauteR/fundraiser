@@ -1,6 +1,6 @@
 -- Decide when the donation popup shows: once after login and when the guild bank opens.
 -- The popup itself is UI/Reminder.lua; whether it is due is UseCases.ShouldShowReminder
--- (interval, "Only backup", and the donor's share of the goal).
+-- (fixed base interval, "Only backup", and the donor's share of the goal).
 Fundraiser = Fundraiser or {}
 Fundraiser.Adapters = Fundraiser.Adapters or {}
 

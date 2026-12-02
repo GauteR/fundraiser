@@ -14,7 +14,6 @@ end
 function UC.SaveBackupOnly(deps, value)
   local current = deps.getSettings()
   local saved, err = deps.setSettings({
-    defaultReminderInterval = current.defaultReminderInterval,
     defaultMinAdminRank = current.defaultMinAdminRank,
     backupOnly = value == true,
   })

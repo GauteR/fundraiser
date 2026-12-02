@@ -44,7 +44,6 @@ function Debug:SeedEvent()
     name = "Debug Tabard Fund",
     goal = "Solo debug seed",
     goalCopper = 100000,
-    intervalSeconds = 60,
     minAdminRank = 1,
     revision = revision,
     publishedAt = now(),
@@ -55,7 +54,7 @@ function Debug:SeedEvent()
     return nil
   end
   Store:SetEvent(event)
-  Print(Fundraiser:T("CHAT_DEBUG_SEEDED", event.name, tostring(event.intervalSeconds)))
+  Print(Fundraiser:T("CHAT_DEBUG_SEEDED", event.name))
   return event
 end
 

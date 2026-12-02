@@ -19,7 +19,6 @@ function Event.Create(fields)
   local goal = trim(fields.goal or "")
   -- goalCopper is copper units. 0 allowed for legacy EVENT wire; publish requires > 0.
   local goalCopper = math.floor(tonumber(fields.goalCopper) or 0)
-  local interval = tonumber(fields.intervalSeconds)
   local minAdminRank = tonumber(fields.minAdminRank)
   local revision = tonumber(fields.revision) or 1
   local id = trim(fields.id or "")
@@ -29,9 +28,6 @@ function Event.Create(fields)
   end
   if goalCopper < 0 then
     return nil, "bad_goal"
-  end
-  if not interval or interval < 60 then
-    return nil, "bad_interval"
   end
   if not minAdminRank or minAdminRank < 0 then
     return nil, "bad_rank"
@@ -45,7 +41,6 @@ function Event.Create(fields)
     name = name,
     goal = goal,
     goalCopper = goalCopper,
-    intervalSeconds = interval,
     minAdminRank = minAdminRank,
     revision = revision,
     publishedAt = tonumber(fields.publishedAt) or 0,

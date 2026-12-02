@@ -68,11 +68,17 @@ do
   assert_eq(info.donatedCopper, 100, "info: donor total")
   assert_eq(info.raisedCopper, 1000, "info: guild total")
   assert_eq(Reminder.Info(nil, "Jane Doe", "e1").raisedCopper, 0, "info: no rows")
+end 
+ 
+-- Scenario: the base interval is the fixed Config constant
+do
+  assert_eq(Reminder.BaseInterval(), Fundraiser.Config.REMINDER_BASE_INTERVAL, "base interval from Config")
+  assert_eq(Reminder.BaseInterval(), DAY, "base interval is 24h")
 end
 
 -- Scenario: ShouldRemind uses the effective interval from the last time the popup was shown
 do
-  local event = { id = "e1", intervalSeconds = DAY, goalCopper = GOAL }
+  local event = { id = "e1", goalCopper = GOAL }
   local state = { lastDismissedAt = 1000, dismissedEventId = "e1" }
   assert_eq(Reminder.ShouldRemind(1000 + DAY, event, state, 0), true, "x1: due after one interval")
   assert_eq(Reminder.ShouldRemind(1000 + DAY - 1, event, state, 0), false, "x1: not yet")
@@ -86,7 +92,7 @@ end
 
 -- Scenario: the use case passes the donor total from the ledger
 do
-  local event = { id = "e1", intervalSeconds = DAY, goalCopper = GOAL }
+  local event = { id = "e1", goalCopper = GOAL }
   local function deps(rows, backup)
     return {
       getEvent = function()

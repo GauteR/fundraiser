@@ -1,8 +1,7 @@
 -- Options → AddOns → Fundraiser (Settings canvas).
 -- Layout mirrors Blizzard AddOns pages: section headers, left labels, right controls,
 -- outer scroll for the whole page, nested scroll for the online-install table.
--- Editable knobs: default reminder interval (hours in UI, seconds in Store) and
--- global min admin rank. Per-event interval stays on the admin window.
+-- Editable knobs: global min admin rank and "Only backup".
 Fundraiser = Fundraiser or {}
 Fundraiser.UI = Fundraiser.UI or {}
 Fundraiser.Options = Fundraiser.Options or {}
@@ -220,9 +219,8 @@ local function RefreshPanel(panel)
 
   RefreshInstallTable(panel, installRows)
 
-  if panel.intervalBox and Store and Store.GetSettings then
+  if panel.rankBox and Store and Store.GetSettings then
     local settings = Store:GetSettings()
-    panel.intervalBox:SetText(tostring((settings.defaultReminderInterval or 86400) / 3600))
     panel.rankBox:SetText(tostring(settings.defaultMinAdminRank or 0))
     if panel.backupCheck then
       panel.backupCheck:SetChecked(settings.backupOnly == true)
@@ -231,7 +229,7 @@ local function RefreshPanel(panel)
     local canEdit = not SettingsDomain
       or not SettingsDomain.CanEditDefaults
       or SettingsDomain.CanEditDefaults(Fundraiser.Config, canOpen)
-    for _, box in ipairs({ panel.intervalBox, panel.rankBox }) do
+    for _, box in ipairs({ panel.rankBox }) do
       if canEdit then
         box:Enable()
       else
@@ -304,17 +302,13 @@ local function AfterLocalDataChange(panel)
 end
 
 -- Persist Options defaults into FundraiserDB.settings and overlay Fundraiser.Config.
--- Interval edit box is hours for officers; Store/Domain keep seconds.
 local function ApplySettingsFromPanel(panel)
   local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
   if not Store or not Store.SetSettings or not panel then
     return
   end
-  local hours = tonumber(panel.intervalBox and panel.intervalBox:GetText())
   local rank = tonumber(panel.rankBox and panel.rankBox:GetText())
-  local seconds = hours and math.floor(hours * 3600) or nil
   local _, err = Store:SetSettings({
-    defaultReminderInterval = seconds,
     defaultMinAdminRank = rank,
     backupOnly = panel.backupCheck and (panel.backupCheck:GetChecked() == true),
   })
@@ -375,7 +369,7 @@ local function AddEditRow(parent, labelText, tipTitle, tipBody, nameSuffix, y)
 end
 
 -- "Only backup" checkbox: saves at once (no Apply needed) and tells guild peers via HELLO.
--- Rank/interval are re-saved from the stored values so unapplied edits are not committed.
+-- Rank is re-saved from the stored values so unapplied edits are not committed.
 local function AddCheckRow(parent, labelText, descText, tipTitle, tipBody, nameSuffix, y)
   -- Callout box (not a grid row): gold accent bar, checkbox, bold label, grey description.
   local box = CreateFrame("Frame", nil, parent)
@@ -671,14 +665,6 @@ function Options:Initialize()
   y = y - INSTALL_TABLE_HEIGHT - 16
 
   y = AddSectionHeader(content, Fundraiser:T("OPTIONS_SECTION_SETTINGS"), y)
-  panel.intervalBox, y = AddEditRow(
-    content,
-    Fundraiser:T("OPTIONS_LABEL_DEFAULT_INTERVAL"),
-    "OPTIONS_TIP_INTERVAL_TITLE",
-    "OPTIONS_TIP_INTERVAL_BODY",
-    "Interval",
-    y
-  )
   panel.rankBox, y = AddEditRow(
     content,
     Fundraiser:T("OPTIONS_LABEL_MIN_ADMIN_RANK"),

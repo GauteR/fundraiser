@@ -18,8 +18,8 @@ Fundraiser.Config = {
   -- File default for "Only backup" (Forever may not restore SavedVariables after a cold start).
   -- BACKUP_ONLY is the runtime overlay of the saved choice (see Domain/Settings.lua).
   BACKUP_ONLY_DEFAULT = false,
-  -- Only admins (CanOpenAdminUi) can change the Defaults in Options (reminder interval,
-  -- minimum admin rank); others see them read-only. Personal choices stay open to everyone.
+  -- Only admins (CanOpenAdminUi) can change the Defaults in Options (minimum admin
+  -- rank); others see them read-only. Personal choices stay open to everyone.
   DEFAULTS_ADMIN_ONLY = true,
   ADMIN_UI = true,
   -- Admin window: end active campaign (archive + guild wipe) without publishing a new event.
@@ -45,8 +45,9 @@ Fundraiser.Config = {
   COMM_PREFIX = "Fundraiser",
   PROTOCOL = "1",
 
-  -- Default reminder interval in seconds (officers override per event).
-  DEFAULT_REMINDER_INTERVAL = 86400,
+  -- Base reminder interval in seconds. Fixed: the popup gets rarer with the donor's share of
+  -- the goal (Domain/Reminder.lua), so there is no per-event or per-user interval.
+  REMINDER_BASE_INTERVAL = 86400,
   -- When no event exists yet, admin UI requires rankIndex <= this (0 = GM).
   DEFAULT_MIN_ADMIN_RANK = 1,
 
@@ -59,7 +60,6 @@ Fundraiser.Config = {
 
 -- Snapshot of file defaults for Options "reset" (Config may be overlaid at runtime).
 Fundraiser.ConfigFileDefaults = {
-  DEFAULT_REMINDER_INTERVAL = Fundraiser.Config.DEFAULT_REMINDER_INTERVAL,
   DEFAULT_MIN_ADMIN_RANK = Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK,
   BACKUP_ONLY_DEFAULT = Fundraiser.Config.BACKUP_ONLY_DEFAULT,
 }
