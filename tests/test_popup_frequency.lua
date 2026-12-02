@@ -6,6 +6,7 @@ local repo = root .. "/.."
 dofile(repo .. "/fundraiser/Config.lua")
 dofile(repo .. "/fundraiser/Domain/Rank.lua")
 dofile(repo .. "/fundraiser/Domain/Roles.lua")
+dofile(repo .. "/fundraiser/Domain/Ledger.lua")
 dofile(repo .. "/fundraiser/Domain/Reminder.lua")
 dofile(repo .. "/fundraiser/Application/UseCases.lua")
 
@@ -56,6 +57,19 @@ do
   assert_eq(Reminder.DonorTotal(nil, "Jane Doe", "e1"), 0, "no rows")
 end
 
+-- Scenario: the popup info has the donor's total and the guild total for the event
+do
+  local rows = {
+    { eventId = "e1", name = "Jane Doe", copper = 100 },
+    { eventId = "e1", name = "Other Person", copper = 900 },
+    { eventId = "e2", name = "Jane Doe", copper = 7000 },
+  }
+  local info = Reminder.Info(rows, "Jane Doe", "e1")
+  assert_eq(info.donatedCopper, 100, "info: donor total")
+  assert_eq(info.raisedCopper, 1000, "info: guild total")
+  assert_eq(Reminder.Info(nil, "Jane Doe", "e1").raisedCopper, 0, "info: no rows")
+end 
+ 
 -- Scenario: the base interval is the fixed Config constant
 do
   assert_eq(Reminder.BaseInterval(), Fundraiser.Config.REMINDER_BASE_INTERVAL, "base interval from Config")

@@ -53,6 +53,15 @@ function Reminder.DonorTotal(rows, donorName, eventId)
   return sum
 end
 
+-- Amounts shown in the popup: this donor's total and the guild total, both for one event.
+function Reminder.Info(rows, donorName, eventId)
+  local Ledger = Fundraiser.Domain.Ledger
+  return {
+    donatedCopper = Reminder.DonorTotal(rows, donorName, eventId),
+    raisedCopper = Ledger.TotalCopper(Ledger.FilterByEvent(rows or {}, eventId)),
+  }
+end
+
 -- donorCopper is optional: nil counts as 0 given (the base interval applies).
 function Reminder.ShouldRemind(now, event, state, donorCopper)
   now = tonumber(now) or 0

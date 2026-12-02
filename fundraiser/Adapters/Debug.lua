@@ -103,7 +103,7 @@ end
 
 function Debug:FakeLedger(kind, name, copper, detail)
   kind = kind or "manual"
-  name = name or "DebugDonor"
+  name = name or Fundraiser.Adapters.Roster:GetPlayerName() or "DebugDonor"
   copper = tonumber(copper) or 12345
   detail = detail or "debug"
   local Store = Fundraiser.Adapters.Store
@@ -146,15 +146,27 @@ function Debug:FakeDigest()
   end
 end
 
+-- Shows the popup for the running campaign with the real amounts (PopupTrigger:BuildInfo),
+-- so the UI is tested exactly as members see it. Never seeds a fake campaign.
 function Debug:ShowReminder()
   local Store = Fundraiser.Adapters.Store
-  local event = Store:GetEvent() or self:SeedEvent()
+  local event = Store:GetEvent()
   if not event then
+    Print(Fundraiser:T("CHAT_NO_EVENT"))
     return
   end
+  local Trigger = Fundraiser.Adapters.PopupTrigger
+  local info = Trigger:BuildInfo(event)
   if Fundraiser.UI and Fundraiser.UI.Reminder and Fundraiser.UI.Reminder.ShowForEvent then
-    Fundraiser.UI.Reminder:ShowForEvent(event)
+    Fundraiser.UI.Reminder:ShowForEvent(event, info)
     Print(Fundraiser:T("CHAT_DEBUG_REMINDER"))
+    Print(Fundraiser:T(
+      "CHAT_DEBUG_REMINDER_INFO",
+      tostring(Fundraiser.Adapters.Roster:GetPlayerName()),
+      Fundraiser.FormatCopper(info.donatedCopper),
+      Fundraiser.FormatCopper(info.raisedCopper),
+      Fundraiser.FormatCopper(tonumber(event.goalCopper) or 0)
+    ))
   end
 end
 
