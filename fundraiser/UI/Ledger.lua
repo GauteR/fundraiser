@@ -550,7 +550,7 @@ function Ledger:Refresh()
     f.hint:SetText(view.active.count == 0 and Fundraiser:T("LEDGER_EMPTY") .. " " .. Fundraiser:T("LEDGER_DEDICATED_HINT") or "")
   else
     f.total:SetText("")
-    f.summary:SetText(#view.archived == 0 and Fundraiser:T("STATUS_NO_EVENT") or "")
+    f.summary:SetText(#view.archived == 0 and Fundraiser:T("LEDGER_NO_EVENT") or "")
     f.hint:SetText("")
   end
 

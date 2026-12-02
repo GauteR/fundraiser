@@ -95,6 +95,44 @@ function UC.PublishEvent(deps, fields, actor)
   return event
 end
 
+-- Officer re-broadcast of the active campaign (event first: peers drop ledger rows without one).
+UC.FORCE_SYNC_COOLDOWN = 30
+
+function UC.ForceSyncCampaign(deps, actor)
+  local Rank = Domain().Rank
+  local Roles = Domain().Roles
+  actor = actor or {}
+  if deps.isOptionEnabled and not deps.isOptionEnabled() then
+    return nil, "disabled"
+  end
+  local minRank = (Roles and Roles.GetMinAdminRank and Roles.GetMinAdminRank()) or 0
+  if not Rank.IsAdmin(actor.rankIndex, minRank) then
+    return nil, "not_admin"
+  end
+  local event = deps.getEvent and deps.getEvent() or nil
+  if not event then
+    return nil, "no_event"
+  end
+  local now = actor.now or 0
+  local state = deps.state
+  if state and state.lastForceSyncAt and now - state.lastForceSyncAt < UC.FORCE_SYNC_COOLDOWN then
+    return nil, "cooldown"
+  end
+  if not (deps.broadcastEvent and deps.broadcastEvent(event)) then
+    return nil, "send_failed"
+  end
+  if state then
+    state.lastForceSyncAt = now
+  end
+  if deps.broadcastDigest then
+    deps.broadcastDigest()
+  end
+  if deps.broadcastLedgerSnapshot then
+    deps.broadcastLedgerSnapshot()
+  end
+  return event
+end
+
 local function isArchivedEventId(deps, eventId)
   if not eventId or not deps.getArchives then
     return false
@@ -126,6 +164,11 @@ function UC.AcceptRemoteEvent(deps, event, senderRankIndex)
   end
   local current = deps.getEvent and deps.getEvent() or nil
   if current and event.id and current.id and event.id ~= current.id then
+    -- A different campaign only replaces the current one when it was published later; an
+    -- officer holding an older campaign must not overwrite a newer one (and wipe its ledger).
+    if (event.publishedAt or 0) <= (current.publishedAt or 0) then
+      return nil, "stale"
+    end
     if deps.archiveEvent then
       deps.archiveEvent(current, deps.getContributions and deps.getContributions() or {}, event.publishedAt or 0)
     end

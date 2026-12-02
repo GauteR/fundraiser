@@ -17,6 +17,9 @@ L.CHAT_BACKUP_DISABLED = "Unable to disable notifications (switched off in Confi
 L.CHAT_NOT_IN_GUILD = "You are not in a guild."
 L.CHAT_NO_EVENT = "No active fundraiser event."
 L.CHAT_EVENT_PUBLISHED = "Published event: %s."
+L.CHAT_FORCE_SYNC_SENT = "Campaign re-broadcast to online guild members."
+L.CHAT_FORCE_SYNC_COOLDOWN = "Campaign was synced a moment ago; wait a bit before syncing again."
+L.CHAT_FORCE_SYNC_FAILED = "Could not sync the campaign (sync disabled, not in a guild, or send failed)."
 L.CHAT_NOT_ADMIN = "Your guild rank cannot manage fundraisers."
 L.CHAT_DEBUG_ASRANK = "Rank override set to %s."
 L.CHAT_DEBUG_ASRANK_CLEAR = "Rank override cleared."
@@ -49,6 +52,8 @@ L.SECTION_EVENT = "Active event"
 L.SECTION_LEDGER = "Ledger"
 L.LEDGER_OFFICER_ONLY =
   "Ledger: Restricted access"
+L.LEDGER_NO_EVENT =
+  "No campaign received yet. It arrives when an officer who has it is online; officers can press Sync campaign in Options to re-send it."
 L.STATUS_NO_EVENT = "No active event. Press New event to publish one."
 L.STATUS_EVENT_DETAIL_FMT = "Every %s h - revision %d"
 L.STATUS_GOAL_NOTE_FMT = "Note: %s"
@@ -231,6 +236,10 @@ L.OPTIONS_CONFIRM_BROADCAST_RESET =
 L.OPTIONS_TIP_BROADCAST_RESET_TITLE = "Broadcast reset"
 L.OPTIONS_TIP_BROADCAST_RESET_BODY =
   "Sends guild RESET|all and bumps resetEpoch. Online peers that accept wipe locally; HELLO/DIGEST/LEDGER carry the epoch so stale ledger mesh cannot refill afterward."
+L.OPTIONS_BTN_FORCE_SYNC = "Sync campaign"
+L.OPTIONS_TIP_FORCE_SYNC_TITLE = "Sync campaign"
+L.OPTIONS_TIP_FORCE_SYNC_BODY =
+  "Re-send the active campaign and its ledger to online guild members, e.g. after a member logged in and sees no campaign. Does nothing for members who already have it."
 L.OPTIONS_BROADCAST_RESET_SENT = "Broadcast RESET sent to guild."
 L.OPTIONS_BROADCAST_RESET_FAILED = "Could not broadcast RESET (comms off, not admin, or send failed)."
 L.CHAT_RESET_APPLIED = "Applied remote RESET (%s) from %s."
