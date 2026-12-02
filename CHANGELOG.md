@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Sync campaign** button (Options, Danger zone) and `/fundraiser sync` for officers: re-sends the active campaign and its ledger to online guild members, so members who logged in with no campaign can get it without the original publisher. Behind `Config.FORCE_SYNC`, with a 30 s cooldown.
+- A client with no campaign repeats its login handshake after 15 s and 45 s.
+
+### Changed
+- A campaign from a different officer only replaces the current one if it was published later, so an officer holding an old campaign can no longer overwrite a newer one.
+- The Ledger page says the campaign has not been received yet (instead of telling members to publish one).
+
 ### Removed
 - The Target page (auction house dock, vendor and Sell all, per-item ignore list and its guild sharing, TSM and Auctionator pricing) and its `/fundraiser target` command. ([#127](https://github.com/GauteR/fundraiser/issues/127))
 - Opening the main window by itself at the mailbox and at vendors (`Config.LEDGER_AUTO_OPEN_MAILBOX`, `Config.TARGET_AUTO_OPEN_VENDOR`).

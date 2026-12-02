@@ -44,4 +44,4 @@ Officers publish a shared campaign. Members see a centered popup at login and wh
 
 ## Slash
 
-`/fundraiser` — open the admin window · `/fundraiser status` — enabled flag · `/fundraiser ledger` — ledger page · `/fundraiser backup [on|off|status]` — toggle **Only backup** (no argument toggles)
+`/fundraiser` — open the admin window · `/fundraiser status` — enabled flag · `/fundraiser ledger` — ledger page · `/fundraiser backup [on|off|status]` — toggle **Only backup** (no argument toggles) · `/fundraiser sync` — officers: re-send the campaign to online members
