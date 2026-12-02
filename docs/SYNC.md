@@ -28,6 +28,7 @@ The ledger page (`UI/Ledger.lua`) only reads the local store and `FundraiserDB.a
 | `LEDGER` | Single ledger row (`guildbank`, `manual`, or legacy `mail` / `ah`); all clients merge into local store |
 | `DIGEST` | Event revision + ledger fingerprint (count/sum/maxAt) |
 | `RESET` | Officer wipe (`all` / `event` / `ledger` / `presence` / `campaign`) + `resetEpoch`; sender rank check; all acceptors wipe locally. `campaign` archives the active event+ledger first, then clears both and bumps epoch. Ended campaign ids stay in local archives and are rejected on `EVENT` re-accept (blocks mesh revival after End event) |
+| (force sync) | Officer **Sync campaign** / `/fundraiser sync` sends `EVENT`, then `DIGEST`, then every `LEDGER` row (event first: rows without a local event are dropped). 30 s cooldown. A different-id `EVENT` only replaces the current campaign if its `publishedAt` is newer. Peers that already have the event ignore it (same id, not newer) |
 | (epoch) | `HELLO` / `DIGEST` / `LEDGER` include `resetEpoch` (default 0 for older clients) |
 | (backup) | `HELLO` may carry a trailing `1` when the sender chose **Only backup**; absent = not backup-only (older clients) |
 

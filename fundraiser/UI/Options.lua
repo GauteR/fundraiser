@@ -843,6 +843,21 @@ function Options:Initialize()
     end)
   end)
 
+  if Fundraiser.Config and Fundraiser.Config.FORCE_SYNC then
+    danger:SetHeight(130 + DANGER_BTN_H + DANGER_GAP)
+    y = y - (DANGER_BTN_H + DANGER_GAP)
+    local forceSync = CreateFrame("Button", "FundraiserOptionsForceSync", danger, "UIPanelButtonTemplate")
+    forceSync:SetSize(DANGER_BTN_W, DANGER_BTN_H)
+    forceSync:SetPoint("TOPLEFT", clearEvent, "BOTTOMLEFT", 0, -DANGER_GAP)
+    forceSync:SetText(Fundraiser:T("OPTIONS_BTN_FORCE_SYNC"))
+    AttachTooltip(forceSync, "OPTIONS_TIP_FORCE_SYNC_TITLE", "OPTIONS_TIP_FORCE_SYNC_BODY")
+    forceSync:SetScript("OnClick", function()
+      if Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi() then
+        Fundraiser:ForceSyncCampaign()
+      end
+    end)
+  end
+
   y = y - 140
   content:SetHeight(math.abs(y) + 24)
 

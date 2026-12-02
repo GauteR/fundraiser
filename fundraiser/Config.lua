@@ -7,6 +7,8 @@ Fundraiser.Config = {
   COMM = true,
   -- Allow officers to broadcast RESET over guild addon messages (best-effort wipe).
   RESET_SYNC = true,
+  -- Allow officers to re-broadcast the active campaign (event + ledger) to online peers.
+  FORCE_SYNC = true,
   -- Donation reminder popup.
   REMINDER = true,
   -- "Only backup" Options row: members who keep the addon for backup/sync only (no reminder
@@ -36,7 +38,7 @@ Fundraiser.Config = {
   DEBUG = true,
 
   ADDON_NAME = "Fundraiser",
-  VERSION = "1.0.0-rc4",
+  VERSION = "1.0.0-rc5",
   SLASH_COMMAND = "/fundraiser",
 
   -- Addon message prefix (max 16 characters on Classic-era clients).

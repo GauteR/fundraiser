@@ -334,4 +334,17 @@ function Sync:Initialize()
 
   self:BroadcastHello()
   self:BroadcastDigest()
+
+  -- The first handshake can be lost (guild roster not ready, no peer online yet). While there
+  -- is still no campaign, ask again a couple of times.
+  if C_Timer and C_Timer.After then
+    for _, delay in ipairs({ 15, 45 }) do
+      C_Timer.After(delay, function()
+        if not Fundraiser.Adapters.Store:GetEvent() then
+          self:BroadcastHello()
+          self:BroadcastDigest()
+        end
+      end)
+    end
+  end
 end

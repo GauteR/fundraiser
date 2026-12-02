@@ -171,6 +171,46 @@ function Fundraiser:HandleBackupCommand(arg)
   end
 end
 
+-- Officer re-broadcast of the active campaign. Shared by /fundraiser sync and the Options button.
+local forceSyncState = {}
+
+function Fundraiser:ForceSyncCampaign()
+  local Store = Fundraiser.Adapters.Store
+  local Sync = Fundraiser.Adapters.ThinGuildSync
+  local Roster = Fundraiser.Adapters.Roster
+  local now = (GetServerTime and GetServerTime()) or (time and time()) or 0
+  local event, err = Fundraiser.Application.UseCases.ForceSyncCampaign({
+    isOptionEnabled = function()
+      return Fundraiser.Config and Fundraiser.Config.FORCE_SYNC == true
+    end,
+    getEvent = function()
+      return Store:GetEvent()
+    end,
+    state = forceSyncState,
+    broadcastEvent = function(e)
+      return Sync and Sync:BroadcastEvent(e)
+    end,
+    broadcastDigest = function()
+      return Sync and Sync:BroadcastDigest()
+    end,
+    broadcastLedgerSnapshot = function()
+      return Sync and Sync:BroadcastLedgerSnapshot()
+    end,
+  }, { rankIndex = Roster:GetPlayerRankIndex(), now = now })
+  if event then
+    Print(self:T("CHAT_FORCE_SYNC_SENT"))
+  elseif err == "not_admin" then
+    Print(self:T("CHAT_NOT_ADMIN"))
+  elseif err == "no_event" then
+    Print(self:T("STATUS_NO_EVENT"))
+  elseif err == "cooldown" then
+    Print(self:T("CHAT_FORCE_SYNC_COOLDOWN"))
+  else
+    Print(self:T("CHAT_FORCE_SYNC_FAILED"))
+  end
+  return event ~= nil
+end
+
 function Fundraiser:PrintStatus()
   if self:IsEnabled() then
     Print(self:T("CHAT_STATUS_ON"))
@@ -203,6 +243,10 @@ eventFrame:SetScript("OnEvent", function(_, event)
     end
     if lower == "ledger" then
       Fundraiser:ToggleLedgerUi()
+      return
+    end
+    if lower == "sync" then
+      Fundraiser:ForceSyncCampaign()
       return
     end
     local backupArg = lower:match("^backup%s*(.*)$")

@@ -13,7 +13,7 @@ Officers publish a shared campaign (name, goal, reminder interval). Members see 
 
 ## Features
 
-- Feature flags in [`fundraiser/Config.lua`](fundraiser/Config.lua): `ENABLED`, `COMM`, `RESET_SYNC`, `REMINDER`, `BACKUP_ONLY_OPTION`, `ADMIN_UI`, `END_EVENT`, `LEDGER`, `LEDGER_AUTO_REFRESH`, `GUILDBANK`, `DEBUG`
+- Feature flags in [`fundraiser/Config.lua`](fundraiser/Config.lua): `ENABLED`, `COMM`, `RESET_SYNC`, `FORCE_SYNC`, `REMINDER`, `BACKUP_ONLY_OPTION`, `ADMIN_UI`, `END_EVENT`, `LEDGER`, `LEDGER_AUTO_REFRESH`, `GUILDBANK`, `DEBUG`
 - Officer-published event: name, required fundraising goal (gold), optional goal note, per-event reminder interval. Guild only: there is no donation-target character.
 - **Guild bank donations**: your own gold deposits to the guild vault are recorded in the ledger automatically (`GUILDBANK`), even with **Only backup** on. Officers can add deposits from players without the addon with **Import money log** (Add donation page, guild bank open), and add other donations by hand.
 - **Donation popup**: centered, transparent, with icons and large fonts. Shown after login and when you open the guild bank during an active event, with what remains until the goal and what you have donated, plus a silly title for how much you have given at the bottom; click to dismiss. The more you have given (share of the goal: under 1% every interval, under 5% every 3rd, under 10% every 10th, from 10% never), the rarer it gets. **Only backup** (Options or `/fundraiser backup`) turns it off.
@@ -76,7 +76,7 @@ Close windows with the frame X or Escape (`UISpecialFrames`).
 | Status | Settings-style rows: addon enabled, guild, active event, admin access, installed count |
 | Online installs | Scrollable table (name / status / version from HELLO) |
 | Defaults | Default reminder interval (hours) and min admin rank; Apply saves to `FundraiserDB.settings`. Admins only (read-only for others; `Config.DEFAULTS_ADMIN_ONLY`) |
-| Danger zone (admin) | Local reset/clear actions; **Broadcast reset** sends guild `RESET\|all` (requires `COMM` + `RESET_SYNC`, rank-gated on receive). Hidden without admin access |
+| Danger zone (admin) | Local reset/clear actions; **Broadcast reset** sends guild `RESET\|all` (requires `COMM` + `RESET_SYNC`, rank-gated on receive). Also **Sync campaign** (requires `COMM` + `FORCE_SYNC`). Hidden without admin access |
 | Open Fundraiser | Shown only when your rank may manage fundraisers |
 
 Defaults are stored in `FundraiserDB.settings` and overlaid onto `Config` at load. Forever may not restore SavedVariables after a cold start: re-apply in Options if needed; guild peers refill the ledger. `DEBUG` stays in `Config.lua` only.
@@ -90,6 +90,7 @@ Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and comp
 | `ENABLED` | `true` | Master feature flag |
 | `COMM` | `true` | Guild addon messages |
 | `RESET_SYNC` | `true` | Accept/send officer `RESET` wipe messages |
+| `FORCE_SYNC` | `true` | Officer **Sync campaign** button and `/fundraiser sync` (re-send event + ledger to online peers; 30 s cooldown) |
 | `REMINDER` | `true` | Donation popup (login and guild bank) |
 | `BACKUP_ONLY_OPTION` | `true` | Options **Only backup** row; sends the flag in HELLO (`false` = hidden, ignored) |
 | `BACKUP_ONLY_DEFAULT` | `false` | File default for Only backup when SavedVariables are not restored |
