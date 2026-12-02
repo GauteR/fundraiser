@@ -54,7 +54,8 @@ function PopupTrigger:TryShow()
   end
   local Reminder = Fundraiser.Domain.Reminder
   local donated = Reminder.DonorTotal(deps.getContributions(), deps.getPlayerName(), event.id)
-  UI:ShowForEvent(event, { donatedCopper = donated })
+  local raised = Fundraiser.Domain.Ledger.TotalCopper(Fundraiser.Domain.Ledger.FilterByEvent(deps.getContributions(), event.id))
+  UI:ShowForEvent(event, { donatedCopper = donated, raisedCopper = raised })
   -- The next popup is due one effective interval from now.
   UC.DismissReminder(deps, t, event.id)
   return true
