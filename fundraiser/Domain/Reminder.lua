@@ -13,6 +13,12 @@ Fundraiser.Domain.Reminder = Reminder
   After a dismissal (lastDismissedAt), the next window opens at
   lastDismissedAt + the effective interval (see EffectiveInterval).
 ]]
+-- Fixed base interval in seconds (Config.REMINDER_BASE_INTERVAL; 24h when Config is absent).
+function Reminder.BaseInterval()
+  local config = Fundraiser.Config
+  return tonumber(config and config.REMINDER_BASE_INTERVAL) or 86400
+end
+
 -- Donor total as a share of the event goal sets how rare the popup gets:
 -- under 1% x1, under 5% x3, under 10% x10, 10% and above no popup. No goal means x1.
 -- Returns the interval in seconds, or nil when the popup should not show at all.
@@ -50,11 +56,11 @@ end
 -- donorCopper is optional: nil counts as 0 given (the base interval applies).
 function Reminder.ShouldRemind(now, event, state, donorCopper)
   now = tonumber(now) or 0
-  if not event or not event.intervalSeconds then
+  if not event then
     return false
   end
   state = state or {}
-  local interval = Reminder.EffectiveInterval(event.intervalSeconds, donorCopper, event.goalCopper)
+  local interval = Reminder.EffectiveInterval(Reminder.BaseInterval(), donorCopper, event.goalCopper)
   if not interval or interval <= 0 then
     return false
   end

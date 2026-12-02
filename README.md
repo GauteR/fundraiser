@@ -2,7 +2,7 @@
 
 A fundraiser addon to help your guild fund its in-game events on **World of Warcraft: Forever**.
 
-Officers publish a shared campaign (name, goal, reminder interval). Members see a centered popup at login and at the guild bank asking them to donate gold to the **guild vault**. The **ledger** records guild vault gold deposits and meshes across every installed client; officers view it in the UI (not encrypted).
+Officers publish a shared campaign (name, goal). Members see a centered popup at login and at the guild bank asking them to donate gold to the **guild vault**. The **ledger** records guild vault gold deposits and meshes across every installed client; officers view it in the UI (not encrypted).
 
 | | |
 | --- | --- |
@@ -14,13 +14,13 @@ Officers publish a shared campaign (name, goal, reminder interval). Members see 
 ## Features
 
 - Feature flags in [`fundraiser/Config.lua`](fundraiser/Config.lua): `ENABLED`, `COMM`, `RESET_SYNC`, `FORCE_SYNC`, `REMINDER`, `BACKUP_ONLY_OPTION`, `ADMIN_UI`, `END_EVENT`, `LEDGER`, `LEDGER_AUTO_REFRESH`, `GUILDBANK`, `DEBUG`
-- Officer-published event: name, required fundraising goal (gold), optional goal note, per-event reminder interval. Guild only: there is no donation-target character.
+- Officer-published event: name, required fundraising goal (gold), optional goal note. Guild only: there is no donation-target character.
 - **Guild bank donations**: your own gold deposits to the guild vault are recorded in the ledger automatically (`GUILDBANK`), even with **Only backup** on. Officers can add deposits from players without the addon with **Import money log** (Add donation page, guild bank open), and add other donations by hand.
-- **Donation popup**: centered, transparent, with icons and large fonts. Shown after login and when you open the guild bank during an active event, with what remains until the goal and what you have donated, plus a silly title for how much you have given at the bottom; click to dismiss. The more you have given (share of the goal: under 1% every interval, under 5% every 3rd, under 10% every 10th, from 10% never), the rarer it gets. **Only backup** (Options or `/fundraiser backup`) turns it off.
+- **Donation popup**: centered, transparent, with icons and large fonts. Shown after login and when you open the guild bank during an active event, with what remains until the goal and what you have donated, plus a silly title for how much you have given at the bottom; click to dismiss. The more you have given (share of the goal: under 1% every 24 hours, under 5% every 3rd, under 10% every 10th, from 10% never), the rarer it gets. **Only backup** (Options or `/fundraiser backup`) turns it off.
 - Thin guild sync (`HELLO` / `EVENT` / `LEDGER` / `DIGEST` / `RESET`), see [`docs/SYNC.md`](docs/SYNC.md)
 - Publishing a new event archives the previous event + ledger locally and clears the active ledger
 - Ending an event (`END_EVENT`): Minus on the event card archives the campaign, clears active event+ledger, and broadcasts `RESET campaign` to the guild (no replacement event)
-- Options -> AddOns -> Fundraiser: status, online installs (name / status / version), default reminder interval, global min admin rank; admin **Danger zone** (local clears + **Broadcast reset**)
+- Options -> AddOns -> Fundraiser: status, online installs (name / status / version), global min admin rank; admin **Danger zone** (local clears + **Broadcast reset**)
 - One window with a left menu (Home / Ledger / Settings) and top-bar buttons (+ new event, - end event, refresh) and a logo band; `/fundraiser ledger` opens the ledger page: scrollable ledger of the active event with archived campaigns as one summary line each; **Set MOTD** (left menu) posts raised/goal and the top contributor to the guild message (confirmation, needs MOTD permission)
 - Pure Lua unit tests (Given / When / Then scenarios)
 
@@ -60,8 +60,8 @@ With `Config.DEBUG = true`:
 
 ## Usage
 
-1. Set **Defaults** under Settings -> AddOns -> Fundraiser (or **Settings** in the left menu): default reminder interval and global min admin rank (rank index <= this may manage).
-2. Officers: `/fundraiser` opens the admin status dashboard (event, progress toward goal, ledger status, raised chart). Press **New event** (+), fill fields including **Goal (gold)** (required; the per-event interval overrides the default) -> **Publish event**. Press **End event** (-) to archive and clear the active campaign for the guild without a replacement. Members get a chat refusal if they open `/fundraiser`.
+1. Set **Defaults** under Settings -> AddOns -> Fundraiser (or **Settings** in the left menu): the global min admin rank (rank index <= this may manage).
+2. Officers: `/fundraiser` opens the admin status dashboard (event, progress toward goal, ledger status, raised chart). Press **New event** (+), fill fields including **Goal (gold)** (required) -> **Publish event**. Press **End event** (-) to archive and clear the active campaign for the guild without a replacement. Members get a chat refusal if they open `/fundraiser`.
 3. Members: donate gold to the guild vault. It is recorded for you; the popup shows your total.
 4. Officers after a donation drive: open the guild bank, then **Add donation** -> **Import money log** to add deposits from members without the addon.
 
@@ -75,7 +75,7 @@ Close windows with the frame X or Escape (`UISpecialFrames`).
 | Only backup | Checkbox above Status (saved at once): no popup; shown as Only backup in Online installs. Same switch: `/fundraiser backup [on\|off\|status]` (no argument toggles) |
 | Status | Settings-style rows: addon enabled, guild, active event, admin access, installed count |
 | Online installs | Scrollable table (name / status / version from HELLO) |
-| Defaults | Default reminder interval (hours) and min admin rank; Apply saves to `FundraiserDB.settings`. Admins only (read-only for others; `Config.DEFAULTS_ADMIN_ONLY`) |
+| Defaults | Min admin rank; Apply saves to `FundraiserDB.settings`. Admins only (read-only for others; `Config.DEFAULTS_ADMIN_ONLY`) |
 | Danger zone (admin) | Local reset/clear actions; **Broadcast reset** sends guild `RESET\|all` (requires `COMM` + `RESET_SYNC`, rank-gated on receive). Also **Sync campaign** (requires `COMM` + `FORCE_SYNC`). Hidden without admin access |
 | Open Fundraiser | Shown only when your rank may manage fundraisers |
 
@@ -83,7 +83,7 @@ Defaults are stored in `FundraiserDB.settings` and overlaid onto `Config` at loa
 
 ## Configuration
 
-Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and compile-time defaults (Options can override interval/rank at runtime via SavedVariables):
+Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and compile-time defaults (Options can override the rank at runtime via SavedVariables):
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and comp
 | `GUILDBANK` | `true` | Record your own guild vault gold deposits (needs `LEDGER`) |
 | `LEADERBOARD_EXCLUDED_RANK` | `0` | Donations from this guild rank index (0 = Guild Master) count towards the total but not as top contributor; `nil` counts everyone |
 | `DEBUG` | `true` | Solo sim: `/fundraiser debug ...` (not in Options) |
-| `DEFAULT_REMINDER_INTERVAL` | `86400` | Default interval seconds (Options overlay) |
+| `REMINDER_BASE_INTERVAL` | `86400` | Base popup interval in seconds (fixed; gets rarer with the donor's share of the goal) |
 | `DEFAULT_MIN_ADMIN_RANK` | `1` | Global admin gate: rank <= this (Options overlay) |
 | `PRESENCE_STALE` | `600` | HELLO freshness for install presence |
 | `SLASH_COMMAND` | `"/fundraiser"` | Slash command |

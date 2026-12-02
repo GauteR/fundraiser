@@ -83,11 +83,6 @@ local function confirmAction(dialogKey, textKey, onAccept)
   onAccept()
 end
 
-local function defaultIntervalHours()
-  local defaultSeconds = (Fundraiser.Config and tonumber(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL)) or 86400
-  return tostring(defaultSeconds / 3600)
-end
-
 local function applyCardBackdrop(frame)
   if frame.SetBackdrop then
     frame:SetBackdrop({
@@ -449,12 +444,6 @@ function Window:Ensure()
   end
 
   f.eventName = field("LABEL_EVENT_NAME", "FundraiserEventName", 240)
-  f.interval = field("LABEL_INTERVAL", "FundraiserInterval", 60)
-  local hint = create:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  hint:SetPoint("LEFT", f.interval, "RIGHT", 10, 0)
-  hint:SetWidth(FRAME_WIDTH - FIELD_X - 60 - 10 - MARGIN)
-  hint:SetJustifyH("LEFT")
-  hint:SetText(Fundraiser:T("LABEL_INTERVAL_HINT"))
   f.goalGold = field("LABEL_GOAL_GOLD", "FundraiserGoalGold", 80)
   f.goal = field("LABEL_GOAL_NOTE", "FundraiserGoalNote", 240)
 
@@ -831,7 +820,6 @@ function Window:ShowCreate()
   f.eventName:SetText("")
   f.goal:SetText("")
   f.goalGold:SetText("")
-  f.interval:SetText(defaultIntervalHours())
 
   local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
   local hasEvent = Store and Store.GetEvent and Store:GetEvent() ~= nil
@@ -921,13 +909,6 @@ function Window:Publish()
   local Store = Fundraiser.Adapters.Store
   local Roster = Fundraiser.Adapters.Roster
   local UC = Fundraiser.Application.UseCases
-  local hours = tonumber(f.interval:GetText())
-  local intervalSeconds
-  if hours then
-    intervalSeconds = math.floor(hours * 3600)
-  else
-    intervalSeconds = (Fundraiser.Config and tonumber(Fundraiser.Config.DEFAULT_REMINDER_INTERVAL)) or 86400
-  end
   local gold = tonumber(f.goalGold:GetText())
   local goalCopper = 0
   if gold and gold > 0 then
@@ -937,7 +918,6 @@ function Window:Publish()
     name = f.eventName:GetText(),
     goal = f.goal:GetText(),
     goalCopper = goalCopper,
-    intervalSeconds = intervalSeconds,
   }
   local deps = {
     getEvent = function()
@@ -1233,15 +1213,7 @@ function Window:Refresh()
   local status = Summary.EventStatus(event)
   if status.hasEvent then
     f.eventNameFs:SetText(status.name)
-    local hoursStr
-    if status.intervalHours > 0 and status.intervalHours < 1 then
-      hoursStr = string.format("%.2f", status.intervalHours)
-    else
-      hoursStr = string.format("%g", status.intervalHours)
-    end
-    f.eventDetailFs:SetText(
-      Fundraiser:T("STATUS_EVENT_DETAIL_FMT", hoursStr, status.revision)
-    )
+    f.eventDetailFs:SetText(Fundraiser:T("STATUS_EVENT_DETAIL_FMT", status.revision))
     if status.goalNote ~= "" then
       f.eventNoteFs:SetText(Fundraiser:T("STATUS_GOAL_NOTE_FMT", status.goalNote))
     else

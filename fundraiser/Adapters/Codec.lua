@@ -1,7 +1,7 @@
 -- Encode/decode thin guild sync payloads (pipe-separated, ASCII-safe).
 -- Wire shapes (fields after kind):
 --   HELLO|version|guid|resetEpoch[|1 when Only backup]
---   EVENT|id|name|(unused)|goal|interval|minAdmin|rev|publishedAt|publisher|goalCopper
+--   EVENT|id|name|(unused)|goal|(legacy interval)|minAdmin|rev|publishedAt|publisher|goalCopper
 --   LEDGER|id|kind|name|detail|eventId|copper|at|resetEpoch
 --   DIGEST|eventRev|ledgerCount|ledgerSum|ledgerMaxAt|resetEpoch
 --   RESET|scope|at|publisher|resetEpoch
@@ -83,6 +83,11 @@ function Codec.DecodeHello(payload)
   }
 end
 
+local function legacyInterval()
+  local Reminder = Fundraiser.Domain and Fundraiser.Domain.Reminder
+  return Reminder and Reminder.BaseInterval() or 86400
+end
+
 function Codec.EncodeEvent(event)
   event = event or {}
   return table.concat({
@@ -91,7 +96,9 @@ function Codec.EncodeEvent(event)
     esc(event.name),
     "", -- field 4: legacy donation target, kept for wire compatibility and ignored on decode
     esc(event.goal),
-    tostring(event.intervalSeconds or 0),
+    -- field 6: legacy reminder interval. Old peers reject events below 60s, so send the fixed
+    -- base; ignored on decode.
+    tostring(legacyInterval()),
     tostring(event.minAdminRank or 0),
     tostring(event.revision or 0),
     tostring(event.publishedAt or 0),
@@ -114,7 +121,6 @@ function Codec.DecodeEvent(payload)
     id = p[2],
     name = p[3],
     goal = p[5],
-    intervalSeconds = tonumber(p[6]),
     minAdminRank = tonumber(p[7]),
     revision = tonumber(p[8]),
     publishedAt = tonumber(p[9]),

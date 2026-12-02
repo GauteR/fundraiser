@@ -1,5 +1,5 @@
 -- Pure helpers for Options defaults and install-presence display.
--- Normalize/ApplyToConfig: defaultReminderInterval (seconds) + defaultMinAdminRank + backupOnly.
+-- Normalize/ApplyToConfig: defaultMinAdminRank + backupOnly.
 -- BuildInstallRows/CountOnlineInstalls/BuildStatus: Options status section (no WoW API).
 Fundraiser = Fundraiser or {}
 Fundraiser.Domain = Fundraiser.Domain or {}
@@ -7,25 +7,20 @@ Fundraiser.Domain = Fundraiser.Domain or {}
 local Settings = {}
 Fundraiser.Domain.Settings = Settings
 
--- Reject non-positive interval and non-integer / negative rank before persisting.
+-- Reject non-integer / negative rank before persisting.
 function Settings.Normalize(raw)
   raw = raw or {}
-  local interval = tonumber(raw.defaultReminderInterval)
   local rank = tonumber(raw.defaultMinAdminRank)
-  if not interval or interval <= 0 then
-    return nil, "bad_interval"
-  end
   if rank == nil or rank < 0 or rank ~= math.floor(rank) then
     return nil, "bad_rank"
   end
   return {
-    defaultReminderInterval = math.floor(interval),
     defaultMinAdminRank = math.floor(rank),
     backupOnly = raw.backupOnly == true,
   }
 end
 
--- Defaults (interval, min admin rank) are guild-wide knobs: only admins edit them while
+-- Defaults (min admin rank) are guild-wide knobs: only admins edit them while
 -- Config.DEFAULTS_ADMIN_ONLY is on. Personal choices (backupOnly) are not covered.
 function Settings.CanEditDefaults(config, isAdmin)
   if type(config) ~= "table" or config.DEFAULTS_ADMIN_ONLY ~= true then
@@ -65,9 +60,6 @@ end
 function Settings.ApplyToConfig(settings, config)
   if not settings or not config then
     return
-  end
-  if settings.defaultReminderInterval then
-    config.DEFAULT_REMINDER_INTERVAL = settings.defaultReminderInterval
   end
   if settings.defaultMinAdminRank ~= nil then
     config.DEFAULT_MIN_ADMIN_RANK = settings.defaultMinAdminRank
