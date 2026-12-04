@@ -108,7 +108,24 @@ local function runImport()
 end
 
 -- Ask the client for the money log and call fn(lines) once it has arrived (fn(nil) when the client
--- has no such API). Needs the guild bank open.
+-- has no such API). Needs the guild bank open. Callers queue up instead of replacing each other,
+-- an update with an empty log (another tab's log can arrive first) is waited out for a moment, and
+-- closing the bank drops what is still waiting.
+local pendingLog = {}
+
+local function flushPendingLog(force)
+  local lines = GuildBank:ReadMoneyLog()
+  if lines and #lines == 0 and not force then
+    return false
+  end
+  local queue = pendingLog
+  pendingLog = {}
+  for _, fn in ipairs(queue) do
+    fn(lines)
+  end
+  return true
+end
+
 local function withMoneyLog(fn)
   if type(_G.QueryGuildBankLog) ~= "function" then
     fn(GuildBank:ReadMoneyLog())
@@ -117,18 +134,29 @@ local function withMoneyLog(fn)
   if not GuildBank.logFrame then
     local frame = CreateFrame("Frame", "FundraiserGuildBankLogFrame")
     frame:RegisterEvent("GUILDBANKLOG_UPDATE")
-    frame:SetScript("OnEvent", function()
-      local pending = GuildBank.logPending
-      if pending then
-        GuildBank.logPending = nil
-        pending(GuildBank:ReadMoneyLog())
+    frame:RegisterEvent("GUILDBANKFRAME_CLOSED")
+    frame:SetScript("OnEvent", function(_, event)
+      if event == "GUILDBANKFRAME_CLOSED" then
+        pendingLog = {}
+      elseif #pendingLog > 0 then
+        flushPendingLog(false)
       end
     end)
     GuildBank.logFrame = frame
   end
-  GuildBank.logPending = fn
-  -- The money log is the tab after the last item tab.
-  _G.QueryGuildBankLog((_G.MAX_GUILDBANK_TABS or 6) + 1)
+  pendingLog[#pendingLog + 1] = fn
+  if #pendingLog == 1 then
+    -- The money log is the tab after the last item tab.
+    _G.QueryGuildBankLog((_G.MAX_GUILDBANK_TABS or 6) + 1)
+    -- A genuinely empty log never gets a non-empty update: answer anyway after a moment.
+    if _G.C_Timer and _G.C_Timer.After then
+      _G.C_Timer.After(3, function()
+        if #pendingLog > 0 then
+          flushPendingLog(true)
+        end
+      end)
+    end
+  end
 end
 
 -- Officer action: ask the client for the money log and import it once it has arrived.

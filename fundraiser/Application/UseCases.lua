@@ -353,11 +353,24 @@ function UC.RecordBankDonation(deps, deposit, actor)
   if (tonumber(event.publishedAt) or 0) > 0 and at < event.publishedAt then
     return nil, "before_event"
   end
-  -- An import (or an earlier report) may already hold this deposit with an hour-rounded time.
+  -- An import may already hold this deposit with an hour-rounded time. The donor's own rows have
+  -- exact times, so only the same second counts as the same deposit: a second deposit of the same
+  -- amount a few minutes later is a new row.
   local list = (deps.getContributions and deps.getContributions()) or {}
-  local known = Ledger.FindGuildBankMatch(list, name, copper, at)
+  local known = Ledger.FindGuildBankMatch(list, name, copper, at, {
+    preciseTolerance = 5,
+    eventId = event.id,
+  })
   if known then
-    return list[known], false
+    local row = list[known]
+    if not Ledger.IsPreciseTime(row) then
+      -- Take the exact time so this row is not matched again by the donor's next deposit.
+      row.at = at
+      if deps.setContributions then
+        deps.setContributions(list)
+      end
+    end
+    return row, false
   end
   return appendEntry(deps, event, {
     id = Ledger.UniqueGuildBankId(list, name, copper, at),
@@ -393,12 +406,15 @@ function UC.ImportBankLog(deps, lines, actor, now)
       -- The same log line gets a slightly different reconstructed time on every import, so match
       -- an existing row (the donor's own or an earlier import) by donor + amount + closeness.
       -- Each row is claimed once: two real identical deposits stay two rows.
-      local idx = Ledger.FindGuildBankMatch(list, deposit.name, deposit.copper, deposit.at, nil, claimed)
+      local idx = Ledger.FindGuildBankMatch(list, deposit.name, deposit.copper, deposit.at, {
+        claimed = claimed,
+        eventId = event.id,
+      })
       if idx then
         claimed[idx] = true
         result.known = result.known + 1
       else
-        local _, changed = appendEntry(deps, event, {
+        local entry, changed = appendEntry(deps, event, {
           id = Ledger.UniqueGuildBankId(list, deposit.name, deposit.copper, deposit.at),
           kind = "guildbank",
           name = Roles.DisplayName(deposit.name) or deposit.name,
@@ -407,8 +423,14 @@ function UC.ImportBankLog(deps, lines, actor, now)
         })
         if changed then
           result.added = result.added + 1
+          -- Claim the new row by id (the store decides where a row ends up in the list).
           local after = (deps.getContributions and deps.getContributions()) or {}
-          claimed[#after] = true
+          for i = #after, 1, -1 do
+            if after[i].id == entry.id then
+              claimed[i] = true
+              break
+            end
+          end
         else
           result.known = result.known + 1
         end
@@ -440,26 +462,32 @@ function UC.CleanupGuildBankDuplicates(deps, actor, opts)
   local now = tonumber(opts.now) or 0
   local list = (deps.getContributions and deps.getContributions()) or {}
   local entries, removedIds = list, {}
+  local dedupeOpts = {}
   if type(opts.lines) == "table" and #opts.lines > 0 then
-    local windowStart
+    local oldest
     for _, line in ipairs(opts.lines) do
       local t = Log.TimeOf(now, line.years, line.months, line.days, line.hours)
-      if not windowStart or t < windowStart then
-        windowStart = t
+      if not oldest or t < oldest then
+        oldest = t
       end
     end
-    local r = Ledger.ReconcileWithLog(
-      entries,
-      Log.ToDeposits(opts.lines, now),
-      windowStart and (windowStart - Ledger.GUILDBANK_TOLERANCE),
-      now
-    )
+    -- The log is capped, so rows near and before its oldest line can be real deposits it no
+    -- longer shows. Only trust the log from a safe margin after its oldest line; older rows (and
+    -- rows the log claims) are not touched by it.
+    local cutoff = oldest + Ledger.GUILDBANK_TOLERANCE
+    local r = Ledger.ReconcileWithLog(entries, Log.ToDeposits(opts.lines, now), cutoff, now, {
+      eventId = event.id,
+    })
     entries = r.entries
     for _, id in ipairs(r.removedIds) do
       removedIds[#removedIds + 1] = id
     end
+    -- Rows inside the window are settled by the log: the heuristic only looks at older rows and
+    -- never at rows the log confirms (two real identical deposits stay two rows).
+    dedupeOpts.before = cutoff
+    dedupeOpts.skip = r.claimed
   end
-  local d = Ledger.DedupeGuildBank(entries, now)
+  local d = Ledger.DedupeGuildBank(entries, now, dedupeOpts)
   entries = d.entries
   for _, id in ipairs(d.removedIds) do
     removedIds[#removedIds + 1] = id
@@ -473,12 +501,16 @@ function UC.CleanupGuildBankDuplicates(deps, actor, opts)
   end
   result.applied = true
   if deps.broadcastLedgerEntry then
-    local gone = {}
+    -- Tell peers about every removed row, and about kept rows that got a more precise time.
+    local send = {}
     for _, id in ipairs(removedIds) do
-      gone[id] = true
+      send[id] = true
+    end
+    for _, id in ipairs(d.changedIds) do
+      send[id] = true
     end
     for _, row in ipairs(entries) do
-      if gone[row.id] then
+      if send[row.id] then
         deps.broadcastLedgerEntry(row)
       end
     end
@@ -491,7 +523,7 @@ end
 -- a malicious peer can forge rows (documented in SYNC.md).
 -- Rows stamped with resetEpoch < local epoch are dropped so a post-RESET HELLO
 -- cannot refill wiped ledgers from peers that never saw the wipe.
-function UC.MergeRemoteLedger(deps, remoteEntries, senderName, _senderRankIndex)
+function UC.MergeRemoteLedger(deps, remoteEntries, senderName, senderRankIndex)
   local Ledger = Domain().Ledger
   local event = deps.getEvent and deps.getEvent() or nil
   if not event then
@@ -508,6 +540,11 @@ function UC.MergeRemoteLedger(deps, remoteEntries, senderName, _senderRankIndex)
   for _, entry in ipairs(remoteEntries or {}) do
     local entryEpoch = tonumber(entry and entry.resetEpoch) or 0
     -- Keep equal epoch (same wipe generation); reject older generations only.
+    -- A removal (copper 0) replaces a donation on every peer, so only officers may send one.
+    local removal = entry and (tonumber(entry.copper) or 0) <= 0
+    if removal and not Domain().Roles.CanManageFundraiser(senderRankIndex, event) then
+      entryEpoch = -1
+    end
     if entryEpoch >= localEpoch then
       accepted[#accepted + 1] = entry
     end

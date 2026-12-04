@@ -176,19 +176,24 @@ do
 end
 
 -- Scenario: the money log is the truth for its own window; older rows use the heuristic
+local NOWC = DAY0 + 10 * DAY + 30 * MIN
 do
-  local now = DAY0 + 10 * DAY + 30 * MIN
+  local now = NOWC
   local at = now - 5 * HOUR - 10 * MIN
   local hour = at - (at % HOUR)
+  local old = DAY0 + 4 * DAY
   local ledgerRows = {
     row("a", "guildbank", "Jane Doe", 500, hour),
     row("b", "guildbank", "Jane Doe", 500, hour + HOUR),
-    row("c", "guildbank", "Bob Roe", 900, now - 6 * DAY),
-    row("d", "guildbank", "Bob Roe", 900, now - 6 * DAY + 20 * MIN),
+    row("c", "guildbank", "Bob Roe", 900, old),
+    row("d", "guildbank", "Bob Roe", 900, old + 20 * MIN),
     row("e", "manual", "Jane Doe", 500, at),
   }
   local deps, rows = newDeps(ledgerRows)
-  local lines = { { type = "deposit", name = "Jane Doe", copper = 500, hours = 5 } }
+  local lines = {
+    { type = "deposit", name = "Jane Doe", copper = 500, hours = 5 },
+    { type = "deposit", name = "Zed Old", copper = 100, hours = 30 },
+  }
   local res = UC.CleanupGuildBankDuplicates(deps, officer, { now = now, lines = lines })
   assert_eq(res.removed, 2, "phantom in window + older duplicate")
   local ids = {}
@@ -200,6 +205,105 @@ do
   assert_eq(ids.c, true, "older row kept")
   assert_eq(ids.d, nil, "older duplicate removed")
   assert_eq(ids.e, true, "manual row untouched")
+end
+
+-- Scenario: rows at the edge of the (capped) log are never removed because of the log
+do
+  local now = NOWC
+  local oldestTrue = now - 10 * HOUR - 5 * MIN
+  local before = oldestTrue - 90 * MIN -- a real deposit the capped log no longer shows
+  local ledgerRows = { row("edge", "guildbank", "Jane Doe", 500, before) }
+  local deps, rows = newDeps(ledgerRows)
+  local lines = { { type = "deposit", name = "Other Donor", copper = 700, hours = 10 } }
+  local res = UC.CleanupGuildBankDuplicates(deps, officer, { now = now, lines = lines })
+  assert_eq(res.removed, 0, "nothing removed at the edge of the log")
+  assert_eq(#live(rows()), 1, "real deposit kept")
+end
+
+-- Scenario: two real identical deposits that the log confirms survive the cleanup
+do
+  local now = NOWC
+  local d1, d2 = now - 3 * HOUR - 40 * MIN, now - 3 * HOUR - 10 * MIN
+  local deps, rows = newDeps()
+  local lines = {
+    lineAt(d1, now, "Lyda Hawkeye", 100000),
+    lineAt(d2, now, "Lyda Hawkeye", 100000),
+    { type = "deposit", name = "Zed Old", copper = 100, hours = 30 },
+  }
+  UC.ImportBankLog(deps, lines, officer, now)
+  assert_eq(#live(rows()), 3, "import created both rows")
+  local res = UC.CleanupGuildBankDuplicates(deps, officer, { now = now, lines = lines })
+  assert_eq(res.removed, 0, "cleanup removes nothing")
+  assert_eq(#live(rows()), 3, "both deposits still there")
+end
+
+-- Scenario: a donor's second deposit of the same amount is its own row (not swallowed)
+do
+  local t1, t2 = DAY0 + 20 * HOUR + 3 * MIN, DAY0 + 20 * HOUR + 43 * MIN
+  local deps, rows = newDeps()
+  UC.RecordBankDonation(deps, { copper = 10000, at = t1 }, { name = "Emerelle Nandalee" })
+  UC.RecordBankDonation(deps, { copper = 10000, at = t2 }, { name = "Emerelle Nandalee" })
+  assert_eq(#live(rows()), 2, "two deposits 40 min apart are two rows")
+  local _, changed = UC.RecordBankDonation(deps, { copper = 10000, at = t2 }, { name = "Emerelle Nandalee" })
+  assert_eq(changed, false, "the same deposit reported twice is still one row")
+  assert_eq(#live(rows()), 2, "still two rows")
+
+  -- Import first (hour-rounded row), then the donor reports twice.
+  local deps2, rows2 = newDeps()
+  local now = DAY0 + 22 * HOUR
+  local lines = { lineAt(t1, now, "Emerelle Nandalee", 10000), lineAt(t2, now, "Emerelle Nandalee", 10000) }
+  UC.ImportBankLog(deps2, lines, officer, now)
+  assert_eq(#live(rows2()), 2, "import made two rows")
+  UC.RecordBankDonation(deps2, { copper = 10000, at = t1 }, { name = "Emerelle Nandalee" })
+  UC.RecordBankDonation(deps2, { copper = 10000, at = t2 }, { name = "Emerelle Nandalee" })
+  assert_eq(#live(rows2()), 2, "self-reports merge into the two imported rows")
+end
+
+-- Scenario: rows of another event are not matched or removed
+do
+  local other = row("old", "guildbank", "Jane Doe", 500, DAY0 + 1 * HOUR)
+  other.eventId = "e0"
+  local deps, rows = newDeps({ other })
+  local at = DAY0 + 1 * HOUR + 20 * MIN
+  local _, changed = UC.RecordBankDonation(deps, { copper = 500, at = at }, { name = "Jane Doe" })
+  assert_eq(changed, true, "a new deposit is not swallowed by an old campaign's row")
+  assert_eq(#rows(), 2, "both rows")
+  local now = DAY0 + 3 * HOUR
+  local lines = { { type = "deposit", name = "Jane Doe", copper = 500, hours = 2 }, { type = "deposit", name = "Zed", copper = 1, hours = 40 } }
+  local deps2, rows2 = newDeps({ other })
+  UC.CleanupGuildBankDuplicates(deps2, officer, { now = now + 40 * HOUR, lines = lines })
+  assert_eq(rows2()[1].copper, 500, "old campaign's row is not removed")
+end
+
+-- Scenario: only officers can send a removal (copper 0) over the mesh
+do
+  local deps, rows = newDeps({ row("g1", "guildbank", "Jane Doe", 500, DAY0 + HOUR) })
+  local removal = row("g1", "guildbank", "Jane Doe", 0, DAY0 + 5 * HOUR)
+  removal.detail = Ledger.TOMBSTONE_DETAIL
+  UC.MergeRemoteLedger(deps, { removal }, "Plain Member", 9)
+  assert_eq(rows()[1].copper, 500, "member cannot remove a donation")
+  UC.MergeRemoteLedger(deps, { removal }, "Some Officer", 1)
+  assert_eq(rows()[1].copper, 0, "officer removal is accepted")
+  assert_eq(#live(rows()), 0, "and hidden")
+end
+
+-- Scenario: a plain zero-copper row is not a tombstone; the more precise keeper time is broadcast
+do
+  local plain = row("z", "guildbank", "Jane Doe", 0, DAY0)
+  assert_eq(Ledger.IsTombstone(plain), false, "no marker, no tombstone")
+  assert_eq(#live({ plain }), 1, "still visible")
+  local rows = { row("f", "guildbank", "Jane Doe", 500, DAY0 + HOUR), row("p", "guildbank", "Jane Doe", 500, DAY0 + HOUR + 12 * MIN) }
+  local deps, _, sent = newDeps(rows)
+  UC.CleanupGuildBankDuplicates(deps, officer, { now = DAY0 + 2 * DAY })
+  local ids = {}
+  for _, r in ipairs(sent) do
+    ids[r.id] = r
+  end
+  assert_eq(ids.p ~= nil and ids.p.copper, 0, "tombstone broadcast")
+  assert_eq(ids.f ~= nil and ids.f.at, DAY0 + HOUR + 12 * MIN, "keeper with the precise time broadcast")
+  -- Two exact self-reported deposits are never merged.
+  local two = { row("x", "guildbank", "Jane Doe", 500, DAY0 + HOUR + 5 * MIN), row("y", "guildbank", "Jane Doe", 500, DAY0 + HOUR + 45 * MIN) }
+  assert_eq(Ledger.DedupeGuildBank(two, DAY0 + DAY).removed, 0, "two precise rows stay")
 end
 
 if failed > 0 then
