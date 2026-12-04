@@ -386,6 +386,26 @@ function Ledger:AttachDonation(shell)
     end
   end)
 
+  -- Officers: remove duplicate guild bank rows left by earlier imports.
+  if Fundraiser.Config.CLEANUP_ENABLED then
+    local cleanupHelp = p:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    cleanupHelp:SetPoint("TOPLEFT", import, "BOTTOMLEFT", 0, -20)
+    cleanupHelp:SetWidth(PANEL_W - 2 * MARGIN)
+    cleanupHelp:SetJustifyH("LEFT")
+    cleanupHelp:SetWordWrap(true)
+    cleanupHelp:SetText(Fundraiser:T("DONATION_CLEANUP_HELP"))
+    local cleanup = CreateFrame("Button", "FundraiserDonationCleanupButton", p, "UIPanelButtonTemplate")
+    cleanup:SetSize(160, 24)
+    cleanup:SetPoint("TOPLEFT", cleanupHelp, "BOTTOMLEFT", 0, -8)
+    cleanup:SetText(Fundraiser:T("BTN_CLEANUP_BANK"))
+    cleanup:SetScript("OnClick", function()
+      local GuildBank = Fundraiser.Adapters.GuildBank
+      if GuildBank and GuildBank.RequestCleanup then
+        GuildBank:RequestCleanup()
+      end
+    end)
+  end
+
   self.donationFrame = p
 end
 

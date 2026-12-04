@@ -28,6 +28,8 @@ Fundraiser.Config = {
   -- Record the player's own guild bank gold deposits in the ledger (needs LEDGER). Recording is
   -- never suppressed by "Only backup". The bank API names are unverified on Forever.
   GUILDBANK = true,
+  -- Officer button to remove duplicate guild bank rows left by the old import (needs LEDGER).
+  CLEANUP_ENABLED = true,
   -- Redraw the open Ledger page when a row is recorded (guild bank, guild sync).
   LEDGER_AUTO_REFRESH = true,
   -- Leaderboard (top contributor in the MOTD): donations from characters of this guild rank
@@ -38,7 +40,7 @@ Fundraiser.Config = {
   DEBUG = true,
 
   ADDON_NAME = "Fundraiser",
-  VERSION = "1.0.0-rc6",
+  VERSION = "1.0.0-rc7",
   SLASH_COMMAND = "/fundraiser",
 
   -- Addon message prefix (max 16 characters on Classic-era clients).

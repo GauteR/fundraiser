@@ -61,13 +61,222 @@ function Ledger.GuildBankId(donor, copper, at)
   return string.format("guildbank:%s:%d:%d", name, math.floor(tonumber(copper) or 0), bucket)
 end
 
+-- A removed row stays in the list as a tombstone: same id, copper 0, a newer `at` and the marker
+-- detail. The id-union merge then carries the removal to every peer and an old copy of the row
+-- cannot come back. Only rows with the marker are tombstones (a plain copper 0 row stays visible).
+Ledger.TOMBSTONE_DETAIL = "[removed]"
+
+function Ledger.IsTombstone(row)
+  return type(row) == "table"
+    and (tonumber(row.copper) or 0) <= 0
+    and row.detail == Ledger.TOMBSTONE_DETAIL
+end
+
+-- The money log only knows a whole-hour age, so an import's reconstructed time is off by up to two
+-- hours (truncated age + floor to the hour) and differs between imports. Rows for the same deposit
+-- are therefore matched by donor + amount within this tolerance instead of by exact time.
+Ledger.GUILDBANK_TOLERANCE = 2 * 3600
+
+-- A guildbank row's time is "precise" when it was not floored to the hour (the donor's own row).
+local function isPrecise(row)
+  return (tonumber(row.at) or 0) % 3600 ~= 0
+end
+Ledger.IsPreciseTime = isPrecise
+
+-- Index of the live guildbank row for the same donor and amount closest in time to `at` that is
+-- not claimed. nil if none. opts (all optional):
+--   tolerance        seconds, default GUILDBANK_TOLERANCE
+--   preciseTolerance seconds; rows with a precise time (the donor's own) only match this closely
+--   claimed          set of row indexes already matched to another deposit
+--   eventId          only rows of this event
+function Ledger.FindGuildBankMatch(entries, donor, copper, at, opts)
+  local Roles = Fundraiser.Domain.Roles
+  local name = Roles and Roles.NormalizeName(donor)
+  if not name or type(entries) ~= "table" then
+    return nil
+  end
+  opts = opts or {}
+  copper = math.floor(tonumber(copper) or 0)
+  at = tonumber(at) or 0
+  local tolerance = tonumber(opts.tolerance) or Ledger.GUILDBANK_TOLERANCE
+  local best, bestDist
+  for i, row in ipairs(entries) do
+    if row.kind == "guildbank"
+      and not Ledger.IsTombstone(row)
+      and not (opts.claimed and opts.claimed[i])
+      and (not opts.eventId or row.eventId == opts.eventId)
+      and math.floor(tonumber(row.copper) or 0) == copper
+      and Roles.NormalizeName(row.name) == name
+    then
+      local limit = tolerance
+      if opts.preciseTolerance and isPrecise(row) then
+        limit = opts.preciseTolerance
+      end
+      local dist = math.abs((tonumber(row.at) or 0) - at)
+      if dist <= limit and (not bestDist or dist < bestDist) then
+        best, bestDist = i, dist
+      end
+    end
+  end
+  return best
+end
+
+-- Id for a new guildbank row: the bucketed id, with a counter when that id is already taken (two
+-- real deposits of the same amount by one donor in the same hour must stay two rows).
+function Ledger.UniqueGuildBankId(entries, donor, copper, at)
+  local base = Ledger.GuildBankId(donor, copper, at)
+  if not base then
+    return nil
+  end
+  local taken = {}
+  for _, row in ipairs(entries or {}) do
+    taken[row.id] = true
+  end
+  if not taken[base] then
+    return base
+  end
+  local n = 2
+  while taken[base .. ":" .. n] do
+    n = n + 1
+  end
+  return base .. ":" .. n
+end
+
+local function copyRows(entries)
+  local out = {}
+  for i, row in ipairs(entries or {}) do
+    local copy = {}
+    for k, v in pairs(row) do
+      copy[k] = v
+    end
+    out[i] = copy
+  end
+  return out
+end
+
+-- Turn a (copied) row into a tombstone that is newer than the row it replaces.
+local function tombstone(row, now)
+  row.at = math.max(tonumber(now) or 0, (tonumber(row.at) or 0) + 1)
+  row.copper = 0
+  row.detail = Ledger.TOMBSTONE_DETAIL
+end
+
+-- Make the ledger agree with the officer's current money log (the truth) for the log's window:
+-- every log deposit claims one live guildbank row (closest in time); live guildbank rows from
+-- `windowStart` on that no deposit claims are duplicates or phantoms and become tombstones. The
+-- caller passes a windowStart that is safely inside the log (the log is capped, so rows near and
+-- before its oldest line may be real deposits it no longer shows). Pure, like DedupeGuildBank.
+-- deposits: { { name, copper, at } }. opts: { eventId, tolerance }.
+-- Returns { entries, removed, removedIds, claimed = set of ids claimed by the log }.
+function Ledger.ReconcileWithLog(entries, deposits, windowStart, now, opts)
+  opts = opts or {}
+  local out = copyRows(entries)
+  local claimed = {}
+  local sorted = {}
+  for _, d in ipairs(deposits or {}) do
+    sorted[#sorted + 1] = d
+  end
+  table.sort(sorted, function(a, b)
+    return (tonumber(a.at) or 0) < (tonumber(b.at) or 0)
+  end)
+  for _, d in ipairs(sorted) do
+    local idx = Ledger.FindGuildBankMatch(out, d.name, d.copper, d.at, {
+      tolerance = opts.tolerance,
+      claimed = claimed,
+      eventId = opts.eventId,
+    })
+    if idx then
+      claimed[idx] = true
+    end
+  end
+  local removedIds, claimedIds = {}, {}
+  local start = tonumber(windowStart)
+  for i, row in ipairs(out) do
+    if claimed[i] then
+      claimedIds[row.id] = true
+    elseif start and row.kind == "guildbank" and not Ledger.IsTombstone(row)
+      and (not opts.eventId or row.eventId == opts.eventId)
+      and (tonumber(row.at) or 0) >= start
+    then
+      removedIds[#removedIds + 1] = row.id
+      tombstone(row, now)
+    end
+  end
+  table.sort(removedIds)
+  return { entries = out, removed = #removedIds, removedIds = removedIds, claimed = claimedIds }
+end
+
+-- Collapse duplicate guildbank rows left by the old import: same donor and amount closer in time
+-- than the tolerance, where at least one of the two has an hour-floored time (an import row).
+-- Two rows with precise times are two real self-reported deposits and are never merged. Keeps the
+-- earliest id and the most precise time; the others become tombstones stamped `now`. Other kinds
+-- are never touched. opts: { tolerance, before = only rows older than this take part,
+-- skip = set of row ids that must stay (e.g. rows claimed by the money log) }.
+-- Pure: returns { entries = new list, removed = n, removedIds = {...}, changedIds = {...} }
+-- (changedIds: kept rows whose time was made more precise); the input is not modified.
+function Ledger.DedupeGuildBank(entries, now, opts)
+  opts = opts or {}
+  local tolerance = tonumber(opts.tolerance) or Ledger.GUILDBANK_TOLERANCE
+  local Roles = Fundraiser.Domain.Roles
+  local out = copyRows(entries)
+  local groups, order = {}, {}
+  for _, copy in ipairs(out) do
+    local name = copy.kind == "guildbank" and not Ledger.IsTombstone(copy) and Roles.NormalizeName(copy.name)
+    if name
+      and not (opts.skip and opts.skip[copy.id])
+      and (not opts.before or (tonumber(copy.at) or 0) < opts.before)
+    then
+      local key = name .. "|" .. math.floor(tonumber(copy.copper) or 0) .. "|" .. tostring(copy.eventId)
+      if not groups[key] then
+        groups[key] = {}
+        order[#order + 1] = key
+      end
+      table.insert(groups[key], copy)
+    end
+  end
+  local removedIds, changed = {}, {}
+  for _, key in ipairs(order) do
+    local rows = groups[key]
+    table.sort(rows, function(a, b)
+      local aa, ba = tonumber(a.at) or 0, tonumber(b.at) or 0
+      if aa ~= ba then
+        return aa < ba
+      end
+      return tostring(a.id) < tostring(b.id)
+    end)
+    local keeper
+    for _, row in ipairs(rows) do
+      local isDuplicate = keeper
+        and (tonumber(row.at) or 0) - (tonumber(keeper.at) or 0) <= tolerance
+        and not (isPrecise(row) and isPrecise(keeper))
+      if isDuplicate then
+        if isPrecise(row) and not isPrecise(keeper) then
+          keeper.at = row.at
+          changed[keeper.id] = true
+        end
+        removedIds[#removedIds + 1] = row.id
+        tombstone(row, now)
+      else
+        keeper = row
+      end
+    end
+  end
+  table.sort(removedIds)
+  local changedIds = {}
+  for id in pairs(changed) do
+    changedIds[#changedIds + 1] = id
+  end
+  table.sort(changedIds)
+  return { entries = out, removed = #removedIds, removedIds = removedIds, changedIds = changedIds }
+end
+
 function Ledger.FilterByEvent(entries, eventId)
   local out = {}
   if type(entries) ~= "table" or not eventId then
     return out
   end
   for _, row in ipairs(entries) do
-    if row.eventId == eventId then
+    if row.eventId == eventId and not Ledger.IsTombstone(row) then
       out[#out + 1] = row
     end
   end
