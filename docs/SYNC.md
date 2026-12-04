@@ -38,7 +38,7 @@ Replicas merge by **entry id** (union). Same id → newer `at` wins (then higher
 
 ## Guild bank rows
 
-Kind `guildbank`: id `guildbank:<donor normalised>:<copper>:<hour bucket>` (`Ledger.GuildBankId`), so the donor's own row and an officer's import of the money log for the same deposit merge into one. The money log only knows the hour, so a deposit near an hour boundary can land in two buckets and be counted twice: officers should check imports against rows already present.
+Kind `guildbank`: id `guildbank:<donor normalised>:<copper>:<hour bucket>` (`Ledger.GuildBankId`, with a `:<n>` suffix when two real deposits share the bucket). The money log only knows a whole-hour age, so an import's reconstructed time differs by up to two hours between imports. Rows are therefore matched by donor + amount within two hours (`Ledger.FindGuildBankMatch`), one row per deposit, instead of by id alone: the donor's own row and any number of imports end up as one row. Two officers importing the same deposit independently can still end up with different ids; use `Remove duplicates` in that case. Removed rows become tombstones (same id, copper 0, newer time) so the id-union merge carries the removal to peers and an old copy cannot bring the row back; the ledger view hides them.
 
 `Roles.CanSelfReport` lets a member report only their own deposit, and `Roles.CanAcceptLedgerFrom(event, sender, rank, entry)` trusts officers for any row and other members only for their own `guildbank` row. The mesh does **not** enforce this yet, because relayed rows cannot be attributed to the original sender (see below, #126).
 

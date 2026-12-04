@@ -130,6 +130,7 @@ if (-not $SkipTests) {
     "test_popup_frequency.lua",
     "test_titles.lua",
     "test_guildbank_import.lua",
+    "test_guildbank_dedupe.lua",
   )
   foreach ($test in $tests) {
     & lua (Join-Path $RepoRoot "tests\$test")

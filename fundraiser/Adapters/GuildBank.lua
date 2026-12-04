@@ -107,30 +107,86 @@ local function runImport()
   chat("CHAT_BANK_IMPORT_DONE_FMT", result.added, result.known, result.skipped)
 end
 
+-- Ask the client for the money log and call fn(lines) once it has arrived (fn(nil) when the client
+-- has no such API). Needs the guild bank open.
+local function withMoneyLog(fn)
+  if type(_G.QueryGuildBankLog) ~= "function" then
+    fn(GuildBank:ReadMoneyLog())
+    return
+  end
+  if not GuildBank.logFrame then
+    local frame = CreateFrame("Frame", "FundraiserGuildBankLogFrame")
+    frame:RegisterEvent("GUILDBANKLOG_UPDATE")
+    frame:SetScript("OnEvent", function()
+      local pending = GuildBank.logPending
+      if pending then
+        GuildBank.logPending = nil
+        pending(GuildBank:ReadMoneyLog())
+      end
+    end)
+    GuildBank.logFrame = frame
+  end
+  GuildBank.logPending = fn
+  -- The money log is the tab after the last item tab.
+  _G.QueryGuildBankLog((_G.MAX_GUILDBANK_TABS or 6) + 1)
+end
+
 -- Officer action: ask the client for the money log and import it once it has arrived.
 function GuildBank:RequestImport()
   if not bankFrameShown() then
     chat("CHAT_BANK_IMPORT_NEED_BANK")
     return
   end
-  if type(_G.QueryGuildBankLog) ~= "function" then
+  withMoneyLog(function()
     runImport()
-    return
+  end)
+end
+
+-- Officer action: remove duplicate guild bank rows. With the guild bank open the money log is the
+-- truth for its own window; without it only near-identical rows are collapsed. Asks to confirm.
+function GuildBank:RequestCleanup()
+  local function run(lines)
+    local Sync = Fundraiser.Adapters.ThinGuildSync
+    local Roster = Fundraiser.Adapters.Roster
+    local UC = Fundraiser.Application.UseCases
+    local actor = { name = Roster:GetPlayerName(), rankIndex = Roster:GetPlayerRankIndex() }
+    local opts = { lines = lines, now = now(), dryRun = true }
+    local plan, err = UC.CleanupGuildBankDuplicates(Sync:StoreDeps(), actor, opts)
+    if not plan then
+      chat(err == "not_allowed" and "CHAT_DONATION_NOT_ALLOWED" or "STATUS_NO_EVENT")
+      return
+    end
+    if plan.removed == 0 then
+      chat("CHAT_CLEANUP_NONE")
+      return
+    end
+    local function apply()
+      opts.dryRun = false
+      opts.now = now()
+      local done = UC.CleanupGuildBankDuplicates(Sync:StoreDeps(), actor, opts)
+      chat("CHAT_CLEANUP_DONE_FMT", done and done.removed or 0)
+    end
+    if StaticPopupDialogs and StaticPopup_Show then
+      StaticPopupDialogs["FUNDRAISER_CLEANUP_BANK"] = {
+        text = Fundraiser:T("CLEANUP_CONFIRM_FMT", plan.removed),
+        button1 = YES or ACCEPT or "Yes",
+        button2 = NO or CANCEL or "No",
+        OnAccept = apply,
+        timeout = 0,
+        whileDead = 1,
+        hideOnEscape = 1,
+        preferredIndex = 3,
+      }
+      StaticPopup_Show("FUNDRAISER_CLEANUP_BANK")
+      return
+    end
+    apply()
   end
-  if not self.logFrame then
-    local frame = CreateFrame("Frame", "FundraiserGuildBankLogFrame")
-    frame:RegisterEvent("GUILDBANKLOG_UPDATE")
-    frame:SetScript("OnEvent", function()
-      if GuildBank.importPending then
-        GuildBank.importPending = false
-        runImport()
-      end
-    end)
-    self.logFrame = frame
+  if bankFrameShown() then
+    withMoneyLog(run)
+  else
+    run(nil)
   end
-  self.importPending = true
-  -- The money log is the tab after the last item tab.
-  _G.QueryGuildBankLog((_G.MAX_GUILDBANK_TABS or 6) + 1)
 end
 
 function GuildBank:Initialize()

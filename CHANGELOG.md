@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Remove duplicates** button (Ledger, add donation page, officers; `Config.CLEANUP_ENABLED`) removes duplicate guild bank rows left by earlier imports. With the guild bank open the money log is the truth for its window; older rows are collapsed by donor, amount and time. Removals are synced to peers and need a confirmation.
 - **Sync campaign** button (Options, Danger zone) and `/fundraiser sync` for officers: re-sends the active campaign and its ledger to online guild members, so members who logged in with no campaign can get it without the original publisher. Behind `Config.FORCE_SYNC`, with a 30 s cooldown.
 - A client with no campaign repeats its login handshake after 15 s and 45 s.
 
@@ -16,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Ledger page says the campaign has not been received yet (instead of telling members to publish one).
 
 ### Fixed
+- Importing the guild money log (or a donor deposit plus an import) no longer adds the same deposit again. The log only gives a whole-hour age, so the reconstructed time changed with each import and defeated the id check; rows are now matched by donor, amount and time closeness. Two real identical deposits in the same hour stay two rows.
 - `/fundraiser debug reminder` now shows the real donated / raised amounts (it always showed 0) and prints them to chat; `debug ledger` defaults to your own character so "You've donated" can be tested.
 
 ### Removed
