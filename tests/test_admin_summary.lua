@@ -71,6 +71,10 @@ do
   assert_eq(p.percent, 150, "progress: over 100%")
   assert_eq(p.cappedPercent, 100, "progress: capped at 100")
 
+  assert_eq(AdminSummary.Progress(25000, 100000).remaining, 75000, "progress: remaining")
+  assert_eq(AdminSummary.Progress(150000, 100000).remaining, 0, "progress: remaining never negative")
+  assert_eq(AdminSummary.Progress(0, 100000).remaining, 100000, "progress: nothing raised yet")
+  assert_eq(AdminSummary.Progress(50, 0).remaining, 0, "progress: no goal, nothing remaining")
   p = AdminSummary.Progress(50, 0)
   assert_eq(p.percent, 0, "progress: no goal percent 0")
   assert_true(not p.hasGoal, "progress: no goal")

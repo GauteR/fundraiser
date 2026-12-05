@@ -57,9 +57,14 @@ function AdminSummary.Progress(total, goalCopper)
   elseif capped < 0 then
     capped = 0
   end
+  local remaining = 0
+  if goalCopper > total then
+    remaining = goalCopper - total
+  end
   return {
     total = total,
     goal = goalCopper,
+    remaining = remaining,
     percent = percent,
     cappedPercent = capped,
     hasGoal = goalCopper > 0,
