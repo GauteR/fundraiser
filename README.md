@@ -61,7 +61,7 @@ With `Config.DEBUG = true`:
 ## Usage
 
 1. Set **Defaults** under Settings -> AddOns -> Fundraiser (or **Settings** in the left menu): the global min admin rank (rank index <= this may manage).
-2. Officers: `/fundraiser` opens the admin status dashboard (event, progress toward goal, ledger status, raised chart). Press **New event** (+), fill fields including **Goal (gold)** (required) -> **Publish event**. Press **End event** (-) to archive and clear the active campaign for the guild without a replacement. Members get a chat refusal if they open `/fundraiser`.
+2. Officers: `/fundraiser` opens the admin status dashboard (event, progress toward goal, ledger status, bar chart of the amount donated by each donor, with initials and the full name and amount on hover). Press **New event** (+), fill fields including **Goal (gold)** (required) -> **Publish event**. Press **End event** (-) to archive and clear the active campaign for the guild without a replacement. Members get a chat refusal if they open `/fundraiser`.
 3. Members: donate gold to the guild vault. It is recorded for you; the popup shows your total.
 4. Officers after a donation drive: open the guild bank, then **Add donation** -> **Import money log** to add deposits from members without the addon.
 

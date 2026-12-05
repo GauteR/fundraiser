@@ -29,17 +29,15 @@ local LABEL_WIDTH = 190
 local FIELD_X = 214
 local ROW_HEIGHT = 30
 local CARD_GAP = 10
-local CHART_MAX_POINTS = 14
-local CHART_MAX_SEGMENTS = 13
-local CHART_LEGEND_W = 100
+local CHART_MAX_BARS = 12
+local CHART_BAR_MAX_W = 28
 local CHART_Y_LABEL_W = 56
 local CHART_X_LABEL_H = 20
 local CHART_CARD_H = 168
 local PROGRESS_CARD_H = 96
 local COPPER_PER_GOLD = 10000
--- Raised line (blue) vs goal line (amber).
-local COLOR_RAISED = { 0.30, 0.65, 1.00, 1 }
-local COLOR_GOAL = { 0.95, 0.55, 0.15, 1 }
+local COLOR_BAR = { 0.30, 0.65, 1.00, 1 }
+local COLOR_BAR_HOVER = { 0.55, 0.82, 1.00, 1 }
 
 local function money(copper)
   if Fundraiser.FormatCopper then
@@ -284,45 +282,60 @@ function Window:Ensure()
   ledgerCard:SetScript("OnLeave", hideTooltip)
   f.ledgerCard = ledgerCard
 
-  -- Chart card: line plot + axes + legend (only when numeric goal exists).
+  -- Chart card: bar chart of the amount donated per donor (only when numeric goal exists).
   local chartCard = makeCard(status, "FundraiserChartCard", cardW, CHART_CARD_H)
   chartCard:SetPoint("TOPLEFT", MARGIN, y - PROGRESS_CARD_H - CARD_GAP)
   chartCard.title:SetText(Fundraiser:T("CARD_CHART"))
   f.chartEmpty = chartCard:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  f.chartEmpty:SetPoint("CENTER", -CHART_LEGEND_W / 2, -6)
+  f.chartEmpty:SetPoint("CENTER", 0, -6)
   f.chartEmpty:SetText(Fundraiser:T("CHART_EMPTY"))
+  -- "+N more" when there are more donors than bars.
+  f.chartMore = chartCard:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+  f.chartMore:SetPoint("TOPRIGHT", -12, -10)
+  f.chartMore:Hide()
 
   local plot = CreateFrame("Frame", "FundraiserChartPlot", chartCard)
-  -- Leave room for Y labels (left), legend (right), and X labels (below).
+  -- Leave room for Y labels (left) and the initials (below).
   plot:SetPoint("TOPLEFT", 12 + CHART_Y_LABEL_W, -28)
-  plot:SetPoint("BOTTOMRIGHT", -12 - CHART_LEGEND_W, 12 + CHART_X_LABEL_H)
+  plot:SetPoint("BOTTOMRIGHT", -12, 12 + CHART_X_LABEL_H)
   f.chartPlot = plot
 
   local plotBg = plot:CreateTexture(nil, "BACKGROUND")
   plotBg:SetAllPoints()
   plotBg:SetColorTexture(0.05, 0.05, 0.06, 0.6)
 
-  f.chartSegments = {}
-  f.chartDots = {}
-  for i = 1, CHART_MAX_SEGMENTS do
-    local tex = plot:CreateTexture(nil, "ARTWORK")
-    tex:SetColorTexture(COLOR_RAISED[1], COLOR_RAISED[2], COLOR_RAISED[3], COLOR_RAISED[4])
-    tex:Hide()
-    f.chartSegments[i] = tex
+  -- One frame per bar: the whole column is the mouse target, the fill and the initials sit in it.
+  f.chartBars = {}
+  for i = 1, CHART_MAX_BARS do
+    local bar = CreateFrame("Frame", nil, plot)
+    bar:EnableMouse(true)
+    bar.fill = bar:CreateTexture(nil, "ARTWORK")
+    bar.fill:SetColorTexture(COLOR_BAR[1], COLOR_BAR[2], COLOR_BAR[3], COLOR_BAR[4])
+    bar.label = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    bar.label:SetPoint("TOP", bar, "BOTTOM", 0, -6)
+    bar:SetScript("OnEnter", function(self)
+      self.fill:SetColorTexture(COLOR_BAR_HOVER[1], COLOR_BAR_HOVER[2], COLOR_BAR_HOVER[3], COLOR_BAR_HOVER[4])
+      local data = self.data
+      if not data or not GameTooltip then
+        return
+      end
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(data.name ~= "" and data.name or Fundraiser:T("CHART_UNKNOWN_DONOR"), 1, 1, 1)
+      GameTooltip:AddLine(money(data.copper), 1, 0.82, 0)
+      local total = f.chartTotal or 0
+      if total > 0 then
+        local pct = math.floor(data.copper / total * 100 + 0.5)
+        GameTooltip:AddLine(Fundraiser:T("CHART_SHARE_FMT", pct), 0.8, 0.8, 0.8)
+      end
+      GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function(self)
+      self.fill:SetColorTexture(COLOR_BAR[1], COLOR_BAR[2], COLOR_BAR[3], COLOR_BAR[4])
+      hideTooltip()
+    end)
+    bar:Hide()
+    f.chartBars[i] = bar
   end
-  for i = 1, CHART_MAX_POINTS do
-    local dot = plot:CreateTexture(nil, "OVERLAY")
-    dot:SetColorTexture(COLOR_RAISED[1], COLOR_RAISED[2], COLOR_RAISED[3], COLOR_RAISED[4])
-    dot:SetSize(5, 5)
-    dot:Hide()
-    f.chartDots[i] = dot
-  end
-
-  local goalLine = plot:CreateTexture(nil, "ARTWORK")
-  goalLine:SetColorTexture(COLOR_GOAL[1], COLOR_GOAL[2], COLOR_GOAL[3], COLOR_GOAL[4])
-  goalLine:SetHeight(2)
-  goalLine:Hide()
-  f.chartGoalLine = goalLine
 
   f.chartYLabels = {}
   for i = 1, 3 do
@@ -331,39 +344,6 @@ function Window:Ensure()
     fs:SetJustifyH("RIGHT")
     f.chartYLabels[i] = fs
   end
-  -- Dedicated goal amount label (amber), left of the goal line.
-  local goalYLabel = chartCard:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-  goalYLabel:SetWidth(CHART_Y_LABEL_W - 4)
-  goalYLabel:SetJustifyH("RIGHT")
-  goalYLabel:SetTextColor(COLOR_GOAL[1], COLOR_GOAL[2], COLOR_GOAL[3], 1)
-  goalYLabel:Hide()
-  f.chartGoalYLabel = goalYLabel
-  f.chartXLabels = {}
-  for i = 1, CHART_MAX_POINTS do
-    local fs = chartCard:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    fs:SetJustifyH("CENTER")
-    f.chartXLabels[i] = fs
-  end
-
-  -- Legend (right of plot), outside the plot box.
-  local legend = CreateFrame("Frame", "FundraiserChartLegend", chartCard)
-  legend:SetSize(CHART_LEGEND_W - 8, 52)
-  legend:SetPoint("TOPRIGHT", -10, -36)
-  local raisedSwatch = legend:CreateTexture(nil, "ARTWORK")
-  raisedSwatch:SetSize(16, 3)
-  raisedSwatch:SetPoint("TOPLEFT", 0, -2)
-  raisedSwatch:SetColorTexture(COLOR_RAISED[1], COLOR_RAISED[2], COLOR_RAISED[3], COLOR_RAISED[4])
-  local raisedLbl = legend:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  raisedLbl:SetPoint("LEFT", raisedSwatch, "RIGHT", 8, 0)
-  raisedLbl:SetText(Fundraiser:T("CHART_LEGEND_RAISED"))
-  local goalSwatch = legend:CreateTexture(nil, "ARTWORK")
-  goalSwatch:SetSize(16, 3)
-  goalSwatch:SetPoint("TOPLEFT", 0, -26)
-  goalSwatch:SetColorTexture(COLOR_GOAL[1], COLOR_GOAL[2], COLOR_GOAL[3], COLOR_GOAL[4])
-  local goalLbl = legend:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  goalLbl:SetPoint("LEFT", goalSwatch, "RIGHT", 8, 0)
-  goalLbl:SetText(Fundraiser:T("CHART_LEGEND_GOAL"))
-  f.chartLegend = legend
   f.chartCard = chartCard
 
   f.halfW = halfW
@@ -942,32 +922,6 @@ local function formatAxisGold(copper)
   return g .. "g"
 end
 
-local function formatAxisDay(day)
-  day = tonumber(day) or 0
-  if date then
-    return date("%d/%m", day)
-  end
-  return tostring(day)
-end
-
--- Place a line segment texture between two plot-local points (bottom-left origin).
-local function placeSegment(tex, x1, y1, x2, y2)
-  local dx = x2 - x1
-  local dy = y2 - y1
-  local len = math.sqrt(dx * dx + dy * dy)
-  if len < 1 then
-    tex:Hide()
-    return
-  end
-  tex:ClearAllPoints()
-  tex:SetSize(len, 2)
-  tex:SetPoint("CENTER", tex:GetParent(), "BOTTOMLEFT", (x1 + x2) / 2, (y1 + y2) / 2)
-  if tex.SetRotation then
-    tex:SetRotation(math.atan2(dy, dx))
-  end
-  tex:Show()
-end
-
 -- Show/hide progress + chart; ledger goes full width when goal widgets are hidden.
 function Window:LayoutGoalWidgets(showGoal)
   local f = self.frame
@@ -1001,169 +955,75 @@ end
 
 function Window:UpdateChart(series)
   local f = self.frame
-  if not f or not f.chartSegments or not f.chartCard:IsShown() then
+  if not f or not f.chartBars or not f.chartCard:IsShown() then
     return
   end
-  local points = series and series.points or {}
-  local maxY = (series and series.maxY) or 1
-  local goalCopper = (series and series.goalCopper) or 0
+  local bars = series and series.bars or {}
+  local maxY = math.max(tonumber(series and series.maxY) or 1, 1)
+  f.chartTotal = (series and series.total) or 0
   local plot = f.chartPlot
   local width = plot:GetWidth()
   local height = plot:GetHeight()
   if not width or width < 1 then
-    width = CONTENT_WIDTH - CHART_Y_LABEL_W - CHART_LEGEND_W - 24
+    width = CONTENT_WIDTH - CHART_Y_LABEL_W - 24
   end
   if not height or height < 1 then
     height = CHART_CARD_H - 26 - 8 - CHART_X_LABEL_H
   end
-  if maxY < 1 then
-    maxY = 1
+
+  for i = 1, CHART_MAX_BARS do
+    f.chartBars[i]:Hide()
   end
 
-  for i = 1, CHART_MAX_SEGMENTS do
-    f.chartSegments[i]:Hide()
-  end
-  for i = 1, CHART_MAX_POINTS do
-    f.chartDots[i]:Hide()
-    f.chartXLabels[i]:Hide()
-  end
-
-  -- Inner padding so dots/labels are not clipped on the plot edges.
-  local padX = 8
-  local padY = 6
-  local innerW = math.max(1, width - padX * 2)
-  local innerH = math.max(1, height - padY * 2)
-
-  local goalFrac = nil
-  local gy = nil
-  if goalCopper > 0 then
-    goalFrac = goalCopper / maxY
-    gy = padY + goalFrac * innerH
-    if gy < 1 then
-      gy = 1
-    end
-    if gy > height - 1 then
-      gy = height - 1
-    end
-  end
-
-  local function drawGoalAxis()
-    if goalCopper > 0 and gy then
-      f.chartGoalLine:ClearAllPoints()
-      f.chartGoalLine:SetPoint("BOTTOMLEFT", plot, "BOTTOMLEFT", padX, gy)
-      f.chartGoalLine:SetPoint("BOTTOMRIGHT", plot, "BOTTOMRIGHT", -padX, gy)
-      f.chartGoalLine:Show()
-      if f.chartGoalYLabel then
-        f.chartGoalYLabel:ClearAllPoints()
-        f.chartGoalYLabel:SetPoint("RIGHT", plot, "BOTTOMLEFT", -8, gy)
-        f.chartGoalYLabel:SetText(formatAxisGold(goalCopper))
-        f.chartGoalYLabel:Show()
-      end
-    else
-      f.chartGoalLine:Hide()
-      if f.chartGoalYLabel then
-        f.chartGoalYLabel:Hide()
-      end
-    end
-  end
-
-  local function drawScaleTicks()
-    -- max / mid / 0. Hide mid near goal; hide max when goal is at the top.
-    local yVals = { maxY, maxY / 2, 0 }
-    local yFracs = { 1, 0.5, 0 }
-    local hideMid = goalFrac and math.abs(goalFrac - 0.5) < 0.12
-    local hideMax = goalFrac and goalFrac > 0.88
-    for i = 1, 3 do
-      local fs = f.chartYLabels[i]
-      if (i == 1 and hideMax) or (i == 2 and hideMid) then
-        fs:Hide()
-      else
-        local yy = padY + yFracs[i] * innerH
-        fs:ClearAllPoints()
-        fs:SetPoint("RIGHT", plot, "BOTTOMLEFT", -8, yy)
-        fs:SetText(formatAxisGold(yVals[i]))
-        fs:Show()
-      end
-    end
-  end
-
-  if #points == 0 then
+  if #bars == 0 then
     f.chartEmpty:Show()
-    for i = 1, CHART_MAX_POINTS do
-      f.chartXLabels[i]:Hide()
-    end
-    -- Still show goal line/label + scale when a numeric goal exists.
-    if goalCopper > 0 then
-      drawScaleTicks()
-      drawGoalAxis()
-    else
-      f.chartGoalLine:Hide()
-      if f.chartGoalYLabel then
-        f.chartGoalYLabel:Hide()
-      end
-      for i = 1, 3 do
-        f.chartYLabels[i]:Hide()
-      end
+    f.chartMore:Hide()
+    for i = 1, 3 do
+      f.chartYLabels[i]:Hide()
     end
     return
   end
   f.chartEmpty:Hide()
 
-  local start = 1
-  if #points > CHART_MAX_POINTS then
-    start = #points - CHART_MAX_POINTS + 1
-  end
-  local n = #points - start + 1
-  local coords = {}
+  -- Inner padding so bars and labels are not clipped on the plot edges.
+  local padX = 8
+  local padY = 6
+  local innerW = math.max(1, width - padX * 2)
+  local innerH = math.max(1, height - padY * 2)
+
+  local n = math.min(#bars, CHART_MAX_BARS)
+  local slot = innerW / n
+  local barW = math.min(slot * 0.7, CHART_BAR_MAX_W)
   for i = 1, n do
-    local pt = points[start + i - 1]
-    local x
-    if n == 1 then
-      x = padX + innerW / 2
-    else
-      x = padX + ((i - 1) / (n - 1)) * innerW
-    end
-    local y = padY + (pt.cumulative / maxY) * innerH
-    coords[i] = { x = x, y = y, day = pt.day }
+    local bar = f.chartBars[i]
+    bar.data = bars[i]
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", plot, "BOTTOMLEFT", padX + (i - 1) * slot, 0)
+    bar:SetSize(slot, height)
+    bar.fill:ClearAllPoints()
+    bar.fill:SetPoint("BOTTOM", bar, "BOTTOM", 0, padY)
+    bar.fill:SetSize(barW, math.max(2, (bars[i].copper / maxY) * innerH))
+    bar.label:SetText(bars[i].initials)
+    bar:Show()
   end
 
-  for i = 1, n - 1 do
-    placeSegment(f.chartSegments[i], coords[i].x, coords[i].y, coords[i + 1].x, coords[i + 1].y)
-  end
-  for i = 1, n do
-    local dot = f.chartDots[i]
-    dot:ClearAllPoints()
-    dot:SetPoint("CENTER", plot, "BOTTOMLEFT", coords[i].x, coords[i].y)
-    dot:Show()
+  -- Y axis: max / mid / 0.
+  local yVals = { maxY, maxY / 2, 0 }
+  local yFracs = { 1, 0.5, 0 }
+  for i = 1, 3 do
+    local fs = f.chartYLabels[i]
+    fs:ClearAllPoints()
+    fs:SetPoint("RIGHT", plot, "BOTTOMLEFT", -8, padY + yFracs[i] * innerH)
+    fs:SetText(formatAxisGold(yVals[i]))
+    fs:Show()
   end
 
-  drawScaleTicks()
-  drawGoalAxis()
-
-  -- X-axis: first / mid / last below the plot, with corner clearance on the first label.
-  local xIdx = { 1 }
-  if n >= 3 then
-    xIdx[#xIdx + 1] = math.floor((n + 1) / 2)
-  end
-  if n >= 2 then
-    xIdx[#xIdx + 1] = n
-  end
-  local used = {}
-  for _, idx in ipairs(xIdx) do
-    if not used[idx] then
-      used[idx] = true
-      local fs = f.chartXLabels[idx]
-      local xx = coords[idx].x
-      if idx == 1 then
-        xx = math.max(xx, 16)
-      elseif idx == n then
-        xx = math.min(xx, width - 16)
-      end
-      fs:ClearAllPoints()
-      fs:SetPoint("TOP", plot, "BOTTOMLEFT", xx, -6)
-      fs:SetText(formatAxisDay(coords[idx].day))
-      fs:Show()
-    end
+  local hidden = (series and series.hiddenCount) or 0
+  if hidden > 0 then
+    f.chartMore:SetText(Fundraiser:T("CHART_MORE_FMT", hidden))
+    f.chartMore:Show()
+  else
+    f.chartMore:Hide()
   end
 end
 
@@ -1239,12 +1099,12 @@ function Window:Refresh()
       f.progressText:SetText(Fundraiser:T("PROGRESS_FMT", money(progress.total), money(progress.goal)))
       f.progressPct:SetText(Fundraiser:T("PROGRESS_PCT_FMT", string.format("%.0f", progress.percent)))
       f.progressBar:SetValue(progress.cappedPercent)
-      self:UpdateChart(Summary.DailySeries(rows, goalCopper))
+      self:UpdateChart(Summary.DonorBars(rows, CHART_MAX_BARS))
     else
       f.progressText:SetText(Fundraiser:T("LEDGER_OFFICER_ONLY"))
       f.progressPct:SetText("")
       f.progressBar:SetValue(0)
-      self:UpdateChart({ points = {}, goalCopper = goalCopper, maxY = math.max(goalCopper, 1) })
+      self:UpdateChart({ bars = {}, maxY = 1 })
     end
   end
 end

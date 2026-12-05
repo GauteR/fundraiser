@@ -7,7 +7,7 @@ Fundraiser.Domain = Fundraiser.Domain or {}
 local AdminSummary = {}
 Fundraiser.Domain.AdminSummary = AdminSummary
 
-local DEFAULT_DAY_SECONDS = 86400
+local DEFAULT_MAX_BARS = 12
 
 -- Status line data for the active event (nil event = nothing published yet).
 function AdminSummary.EventStatus(event)
@@ -66,52 +66,82 @@ function AdminSummary.Progress(total, goalCopper)
   }
 end
 
--- Cumulative daily series for the chart card (oldest day first).
--- daySeconds defaults to 86400. maxY is max(last cumulative, goalCopper, 1).
-function AdminSummary.DailySeries(rows, goalCopper, daySeconds)
-  rows = type(rows) == "table" and rows or {}
-  goalCopper = math.floor(tonumber(goalCopper) or 0)
-  daySeconds = tonumber(daySeconds) or DEFAULT_DAY_SECONDS
-  if daySeconds < 1 then
-    daySeconds = DEFAULT_DAY_SECONDS
-  end
-
-  local buckets = {}
-  local dayList = {}
-  for _, row in ipairs(rows) do
-    local at = tonumber(row.at) or 0
-    local copper = tonumber(row.copper) or 0
-    local day = math.floor(at / daySeconds) * daySeconds
-    if buckets[day] == nil then
-      buckets[day] = 0
-      dayList[#dayList + 1] = day
+-- Initials for a donor name: first letter of each word, upper case, at most three
+-- ("First Last" -> "FL"). Forever names have spaces, so "Mary Jane" is "MJ". Empty -> "?".
+function AdminSummary.Initials(name)
+  local out = {}
+  for word in tostring(name or ""):gmatch("%S+") do
+    local first = word:match("^[\1-\127\194-\244][\128-\191]*")
+    if first then
+      out[#out + 1] = first:upper()
     end
-    buckets[day] = buckets[day] + copper
+    if #out >= 3 then
+      break
+    end
   end
-  table.sort(dayList)
+  if #out == 0 then
+    return "?"
+  end
+  return table.concat(out)
+end
 
-  local points = {}
-  local cumulative = 0
-  for i, day in ipairs(dayList) do
-    cumulative = cumulative + buckets[day]
-    points[i] = {
-      day = day,
-      copper = buckets[day],
-      cumulative = cumulative,
-    }
+-- Amount donated per donor for the bar chart (largest first). Rows of the same donor
+-- (any ledger kind, realm suffix ignored) are summed; rows without copper are skipped.
+-- Returns { bars = { { name, initials, copper } ... up to maxBars }, maxY, total,
+-- hiddenCount, hiddenCopper } where hidden* describe donors that did not fit.
+function AdminSummary.DonorBars(rows, maxBars)
+  rows = type(rows) == "table" and rows or {}
+  maxBars = math.floor(tonumber(maxBars) or DEFAULT_MAX_BARS)
+  if maxBars < 1 then
+    maxBars = DEFAULT_MAX_BARS
   end
+  local Roles = Fundraiser.Domain and Fundraiser.Domain.Roles
 
-  local maxY = cumulative
-  if goalCopper > maxY then
-    maxY = goalCopper
+  local byKey = {}
+  local donors = {}
+  local total = 0
+  for _, row in ipairs(rows) do
+    local copper = math.floor(tonumber(row.copper) or 0)
+    if copper > 0 then
+      local raw = tostring(row.name or "")
+      local display = (Roles and Roles.DisplayName(raw)) or raw:gsub("^%s+", ""):gsub("%s+$", "")
+      local key = (Roles and Roles.NormalizeName(raw)) or display:lower()
+      local donor = byKey[key]
+      if not donor then
+        donor = { name = display, key = key, copper = 0 }
+        byKey[key] = donor
+        donors[#donors + 1] = donor
+      end
+      donor.copper = donor.copper + copper
+      total = total + copper
+    end
   end
+  table.sort(donors, function(a, b)
+    if a.copper ~= b.copper then
+      return a.copper > b.copper
+    end
+    return a.key < b.key
+  end)
+
+  local bars = {}
+  local hiddenCount, hiddenCopper = 0, 0
+  for i, donor in ipairs(donors) do
+    if i <= maxBars then
+      bars[i] = { name = donor.name, initials = AdminSummary.Initials(donor.name), copper = donor.copper }
+    else
+      hiddenCount = hiddenCount + 1
+      hiddenCopper = hiddenCopper + donor.copper
+    end
+  end
+  local maxY = bars[1] and bars[1].copper or 1
   if maxY < 1 then
     maxY = 1
   end
-
   return {
-    points = points,
-    goalCopper = goalCopper,
+    bars = bars,
     maxY = maxY,
+    total = total,
+    hiddenCount = hiddenCount,
+    hiddenCopper = hiddenCopper,
   }
 end

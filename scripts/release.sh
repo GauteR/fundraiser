@@ -164,6 +164,7 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua tests/test_admin_summary.lua
   lua tests/test_release_meta.lua
   lua tests/test_shell_pages.lua
+  lua tests/test_donor_chart.lua
   lua tests/test_roster_name.lua
   lua tests/test_guildbank_kind.lua
   lua tests/test_guildbank_record.lua

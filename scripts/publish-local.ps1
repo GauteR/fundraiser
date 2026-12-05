@@ -124,6 +124,7 @@ if (-not $SkipTests) {
     "test_admin_summary.lua",
     "test_release_meta.lua",
     "test_shell_pages.lua",
+    "test_donor_chart.lua",
     "test_roster_name.lua",
     "test_guildbank_kind.lua",
     "test_guildbank_record.lua",
