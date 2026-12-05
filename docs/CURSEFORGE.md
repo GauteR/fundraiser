@@ -17,7 +17,7 @@ Officers publish a shared campaign. Members see a centered popup at login and wh
 
 ## Features
 
-- Admin window status dashboard: event card, progress toward goal, ledger status, raised-over-time chart; New event (+) and End event (-) on the event card
+- Admin window status dashboard: event card, progress toward goal, ledger status, bar chart of the amount donated by each donor (initials, full name on hover); New event (+) and End event (-) on the event card
 - Publish a fundraiser event (name, required goal in gold, optional note); end an active campaign (archive + guild wipe) without publishing a replacement
 - **Guild vault donations are recorded automatically** for every member with the addon, even with notifications off. Officers can import the guild money log to add members without the addon, and add donations by hand
 - **Donation popup**: centered and transparent, with icons and large fonts, shown after login and at the guild bank, with what remains until the goal and what you have donated, plus a silly title for how much you have given. It gets rarer the more you have given. An **Only backup** option in Settings turns it off for members who just want to help with backup (officers see them as Only backup)
