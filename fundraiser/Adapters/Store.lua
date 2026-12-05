@@ -114,6 +114,18 @@ function Store:SetSettings(raw)
   return normalized
 end
 
+-- Minimap button position (degrees); nil until the player drags it.
+function Store:GetMinimapAngle()
+  self.db = self.db or self:Load()
+  local angle = tonumber(self.db.minimapAngle)
+  return angle
+end
+
+function Store:SetMinimapAngle(angle)
+  self.db = self.db or self:Load()
+  self.db.minimapAngle = tonumber(angle)
+end
+
 function Store:GetEvent()
   return self.db and self.db.event or nil
 end

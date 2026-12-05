@@ -24,6 +24,8 @@ Fundraiser.Config = {
   ADMIN_UI = true,
   -- Flat dark window (title bar, 1 px border) instead of the Blizzard BasicFrameTemplateWithInset.
   FLAT_UI = true,
+  -- Minimap button that toggles the window (drag to move; position saved in FundraiserDB).
+  MINIMAP_BUTTON = true,
   -- Admin window: end active campaign (archive + guild wipe) without publishing a new event.
   END_EVENT = true,
   LEDGER = true,

@@ -35,3 +35,4 @@ UI/Reminder.lua
 UI/Window.lua
 UI/Ledger.lua
 UI/Options.lua
+UI/MinimapButton.lua

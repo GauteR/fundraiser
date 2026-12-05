@@ -58,6 +58,7 @@ L.TITLE_LORD_OF_THE_VAULT = "Sugar Daddy"
 L.REMINDER_DISMISS_HINT = "Click to dismiss"
 
 L.WINDOW_TITLE = "Fundraiser"
+L.MINIMAP_TOOLTIP = "Click to open or close. Drag to move."
 L.SECTION_EVENT = "Active event"
 L.SECTION_LEDGER = "Ledger"
 L.LEDGER_OFFICER_ONLY =
