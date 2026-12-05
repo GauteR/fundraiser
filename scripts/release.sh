@@ -173,6 +173,7 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua tests/test_guildbank_dedupe.lua
   lua tests/test_force_sync.lua
   lua tests/test_minimap_button.lua
+  lua tests/test_buttons.lua
 fi
 
 RELEASE_SH="$REPO_ROOT/.release/release.sh"

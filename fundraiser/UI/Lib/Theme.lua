@@ -51,3 +51,39 @@ function Lib.CreatePanel(parent, name, fill, border)
   Lib.ApplyPanelStyle(frame, fill, border)
   return frame
 end
+
+-- Button colours. kind: "default" (menu, secondary), "primary" (main action, gold accent) or
+-- "danger" (destructive, red accent). state: "normal", "hover", "pressed", "active" (current
+-- menu page) or "disabled". Returns fill (RGBA), border (RGBA), text (RGB). Pure.
+local BUTTON_ACCENT = {
+  default = { 0.55, 0.55, 0.64 },
+  primary = { 1.00, 0.82, 0.00 },
+  danger = { 0.85, 0.25, 0.25 },
+}
+local BUTTON_FILL = {
+  default = { 0.15, 0.15, 0.19 },
+  primary = { 0.22, 0.18, 0.06 },
+  danger = { 0.20, 0.10, 0.11 },
+}
+
+local function shade(rgb, delta, alpha)
+  local function clamp(v)
+    return math.max(0, math.min(1, v))
+  end
+  return { clamp(rgb[1] + delta), clamp(rgb[2] + delta), clamp(rgb[3] + delta), alpha or 1 }
+end
+
+function Theme.ButtonColors(kind, state)
+  local accent = BUTTON_ACCENT[kind] or BUTTON_ACCENT.default
+  local fill = BUTTON_FILL[kind] or BUTTON_FILL.default
+  if state == "disabled" then
+    return { 0.10, 0.10, 0.12, 1 }, { 0.18, 0.18, 0.22, 1 }, { Theme.DISABLED[1], Theme.DISABLED[2], Theme.DISABLED[3] }
+  elseif state == "pressed" then
+    return shade(fill, -0.06), { accent[1], accent[2], accent[3], 1 }, { 1, 1, 1 }
+  elseif state == "active" then
+    return { 0.20, 0.16, 0.06, 1 }, { Theme.GOLD[1], Theme.GOLD[2], Theme.GOLD[3], 1 }, { Theme.GOLD[1], Theme.GOLD[2], Theme.GOLD[3] }
+  elseif state == "hover" then
+    return shade(fill, 0.07), { accent[1], accent[2], accent[3], 1 }, { 1, 1, 1 }
+  end
+  return shade(fill, 0), { Theme.BORDER[1], Theme.BORDER[2], Theme.BORDER[3], 1 }, { 0.92, 0.92, 0.92 }
+end

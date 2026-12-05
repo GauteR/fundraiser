@@ -31,6 +31,7 @@ Adapters/Debug.lua
 Core.lua
 UI/Lib/Theme.lua
 UI/Lib/Frame.lua
+UI/Lib/Button.lua
 UI/Reminder.lua
 UI/Window.lua
 UI/Ledger.lua
