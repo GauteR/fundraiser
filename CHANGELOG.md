@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The "Amount donated by" chart fills the rest of the Home page height instead of a fixed 168 px card.
 - The event card on Home shows when the event started (the publish date) next to the revision.
 - The Ledger card on Home shows **Remaining** (goal minus raised, never below 0) when the event has a gold goal.
 - Flat buttons in the window and the ledger forms: dark fill with a thin border that lights up on hover, a gold border and text on the current menu page, a gold accent on primary actions (Publish, Add donation, +) and red for End event (-). Behind `Config.FLAT_UI`; Options keeps the Blizzard look. The component is `UI/Lib/Button.lua`.

@@ -33,7 +33,10 @@ local CHART_MAX_BARS = 12
 local CHART_BAR_MAX_W = 28
 local CHART_Y_LABEL_W = 56
 local CHART_X_LABEL_H = 20
+-- Fallback height before the chart card has been laid out (it normally fills the page).
 local CHART_CARD_H = 168
+-- Gap between the chart card and the bottom of the Home page.
+local CHART_CARD_BOTTOM = 12
 local PROGRESS_CARD_H = 96
 local COPPER_PER_GOLD = 10000
 local COLOR_BAR = { 0.30, 0.65, 1.00, 1 }
@@ -285,6 +288,7 @@ function Window:Ensure()
   -- Chart card: bar chart of the amount donated per donor (only when numeric goal exists).
   local chartCard = makeCard(status, "FundraiserChartCard", cardW, CHART_CARD_H)
   chartCard:SetPoint("TOPLEFT", MARGIN, y - PROGRESS_CARD_H - CARD_GAP)
+  chartCard:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -MARGIN, CHART_CARD_BOTTOM)
   chartCard.title:SetText(Fundraiser:T("CARD_CHART"))
   f.chartEmpty = chartCard:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   f.chartEmpty:SetPoint("CENTER", 0, -6)
@@ -299,6 +303,11 @@ function Window:Ensure()
   plot:SetPoint("TOPLEFT", 12 + CHART_Y_LABEL_W, -28)
   plot:SetPoint("BOTTOMRIGHT", -12, 12 + CHART_X_LABEL_H)
   f.chartPlot = plot
+  plot:SetScript("OnSizeChanged", function()
+    if f.chartSeries then
+      Window:UpdateChart(f.chartSeries)
+    end
+  end)
 
   local plotBg = plot:CreateTexture(nil, "BACKGROUND")
   plotBg:SetAllPoints()
@@ -944,6 +953,7 @@ function Window:LayoutGoalWidgets(showGoal)
     f.ledgerStatus:SetWidth(halfW - 20)
     f.chartCard:ClearAllPoints()
     f.chartCard:SetPoint("TOPLEFT", MARGIN, midY - PROGRESS_CARD_H - CARD_GAP)
+    f.chartCard:SetPoint("BOTTOMRIGHT", f.statusPanel, "BOTTOMRIGHT", -MARGIN, CHART_CARD_BOTTOM)
   else
     f.progressCard:Hide()
     f.chartCard:Hide()
@@ -958,6 +968,7 @@ function Window:UpdateChart(series)
   if not f or not f.chartBars or not f.chartCard:IsShown() then
     return
   end
+  f.chartSeries = series
   local bars = series and series.bars or {}
   local maxY = math.max(tonumber(series and series.maxY) or 1, 1)
   f.chartTotal = (series and series.total) or 0
