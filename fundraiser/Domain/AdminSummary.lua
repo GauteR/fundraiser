@@ -17,6 +17,7 @@ function AdminSummary.EventStatus(event)
       name = "",
       revision = 0,
       publisher = "",
+      startedAt = 0,
       goalCopper = 0,
       goalNote = "",
     }
@@ -26,6 +27,8 @@ function AdminSummary.EventStatus(event)
     name = event.name or "",
     revision = tonumber(event.revision) or 0,
     publisher = event.publisher or "",
+    -- Unix time the event was published (0 = unknown, e.g. a legacy event).
+    startedAt = math.max(0, math.floor(tonumber(event.publishedAt) or 0)),
     goalCopper = math.floor(tonumber(event.goalCopper) or 0),
     goalNote = event.goal or "",
   }

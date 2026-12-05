@@ -46,6 +46,7 @@ do
   assert_eq(s.hasEvent, true, "event: hasEvent")
   assert_eq(s.name, "Raid Fund", "event: name")
   assert_eq(s.revision, 3, "event: revision")
+  assert_eq(s.startedAt, 0, "event: no publishedAt means unknown start")
   assert_eq(s.goalCopper, 500000, "event: goalCopper")
   assert_eq(s.goalNote, "Tabards", "event: goalNote")
 end
@@ -88,6 +89,13 @@ do
   assert_eq(AdminSummary.Initials("a b c d"), "ABC", "initials: at most three")
   assert_eq(AdminSummary.Initials(""), "?", "initials: empty")
   assert_eq(AdminSummary.Initials(nil), "?", "initials: nil")
+end
+
+-- Scenario: the event start comes from publishedAt
+do
+  assert_eq(AdminSummary.EventStatus({ name = "A", publishedAt = 1700000000 }).startedAt, 1700000000, "started: publishedAt")
+  assert_eq(AdminSummary.EventStatus({ name = "A", publishedAt = -5 }).startedAt, 0, "started: never negative")
+  assert_eq(AdminSummary.EventStatus(nil).startedAt, 0, "started: no event")
 end
 
 -- Scenario: DonorBars sums per donor and sorts largest first
