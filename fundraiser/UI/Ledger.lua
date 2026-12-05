@@ -352,18 +352,25 @@ function Ledger:AttachDonation(shell)
   y = y - 30
   p.note = field("LABEL_DONATION_NOTE", "FundraiserDonationNote", 240)
 
-  local add = CreateFrame("Button", "FundraiserDonationAddButton", p, "UIPanelButtonTemplate")
-  add:SetSize(140, 24)
+  local add = Fundraiser.UI.Lib.Button(p, {
+    name = "FundraiserDonationAddButton",
+    text = Fundraiser:T("BTN_ADD_DONATION"),
+    width = 140,
+    height = 24,
+    kind = "primary",
+  })
   add:SetPoint("TOPLEFT", MARGIN, y - 4)
-  add:SetText(Fundraiser:T("BTN_ADD_DONATION"))
   add:SetScript("OnClick", function()
     Ledger:SubmitDonation()
   end)
 
-  local cancel = CreateFrame("Button", "FundraiserDonationCancelButton", p, "UIPanelButtonTemplate")
-  cancel:SetSize(100, 24)
+  local cancel = Fundraiser.UI.Lib.Button(p, {
+    name = "FundraiserDonationCancelButton",
+    text = Fundraiser:T("BTN_CANCEL"),
+    width = 100,
+    height = 24,
+  })
   cancel:SetPoint("LEFT", add, "RIGHT", 8, 0)
-  cancel:SetText(Fundraiser:T("BTN_CANCEL"))
   cancel:SetScript("OnClick", function()
     Fundraiser.UI.Window:ShowLedger()
   end)
@@ -375,10 +382,13 @@ function Ledger:AttachDonation(shell)
   importHelp:SetJustifyH("LEFT")
   importHelp:SetWordWrap(true)
   importHelp:SetText(Fundraiser:T("DONATION_IMPORT_HELP"))
-  local import = CreateFrame("Button", "FundraiserDonationImportButton", p, "UIPanelButtonTemplate")
-  import:SetSize(160, 24)
+  local import = Fundraiser.UI.Lib.Button(p, {
+    name = "FundraiserDonationImportButton",
+    text = Fundraiser:T("BTN_IMPORT_BANK_LOG"),
+    width = 160,
+    height = 24,
+  })
   import:SetPoint("TOPLEFT", importHelp, "BOTTOMLEFT", 0, -8)
-  import:SetText(Fundraiser:T("BTN_IMPORT_BANK_LOG"))
   import:SetScript("OnClick", function()
     local GuildBank = Fundraiser.Adapters.GuildBank
     if GuildBank and GuildBank.RequestImport then
@@ -394,10 +404,13 @@ function Ledger:AttachDonation(shell)
     cleanupHelp:SetJustifyH("LEFT")
     cleanupHelp:SetWordWrap(true)
     cleanupHelp:SetText(Fundraiser:T("DONATION_CLEANUP_HELP"))
-    local cleanup = CreateFrame("Button", "FundraiserDonationCleanupButton", p, "UIPanelButtonTemplate")
-    cleanup:SetSize(160, 24)
+    local cleanup = Fundraiser.UI.Lib.Button(p, {
+      name = "FundraiserDonationCleanupButton",
+      text = Fundraiser:T("BTN_CLEANUP_BANK"),
+      width = 160,
+      height = 24,
+    })
     cleanup:SetPoint("TOPLEFT", cleanupHelp, "BOTTOMLEFT", 0, -8)
-    cleanup:SetText(Fundraiser:T("BTN_CLEANUP_BANK"))
     cleanup:SetScript("OnClick", function()
       local GuildBank = Fundraiser.Adapters.GuildBank
       if GuildBank and GuildBank.RequestCleanup then

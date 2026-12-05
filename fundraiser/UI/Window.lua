@@ -126,65 +126,12 @@ end
 -- Shared with the ledger page so every page uses the same cards.
 Window.MakeCard = makeCard
 
--- Shared size so + (PlusButton art) and panel icon buttons match visually.
-local CARD_ACTION_BTN_SIZE = 22
+-- Size of the small icon buttons in the top bar (+, -, refresh).
+local CARD_ACTION_BTN_SIZE = 24
 
--- Bare icon button — used for Blizzard UI-PlusButton art only.
-local function makeCardIconButton(parent, name, size)
-  size = size or CARD_ACTION_BTN_SIZE
-  local btn = CreateFrame("Button", name, parent)
-  btn:SetSize(size, size)
-  btn:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 8)
-  btn:SetFrameLevel((parent:GetFrameLevel() or 1) + 5)
-  btn:EnableMouse(true)
-  return btn
-end
-
-local function trySetIcon(btn, normal, pushed, highlight)
-  if normal and btn.SetNormalTexture then
-    btn:SetNormalTexture(normal)
-  end
-  if pushed and btn.SetPushedTexture then
-    btn:SetPushedTexture(pushed)
-  end
-  if highlight and btn.SetHighlightTexture then
-    btn:SetHighlightTexture(highlight)
-    -- Existence check must use `.` — `btn:GetHighlightTexture and` is a parse error.
-    local ht = btn.GetHighlightTexture and btn:GetHighlightTexture()
-    if ht and ht.SetBlendMode then
-      ht:SetBlendMode("ADD")
-    end
-  end
-end
-
-local function makeTextIconFallback(btn, glyph)
-  local fs = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  fs:SetAllPoints()
-  fs:SetJustifyH("CENTER")
-  fs:SetJustifyV("MIDDLE")
-  fs:SetText(glyph)
-  btn.label = fs
-end
-
--- Panel chrome + overlay icon (refresh / play). Same outer size as PlusButton.
-local function makeCardPanelIconButton(parent, name, iconPath)
-  local size = CARD_ACTION_BTN_SIZE
-  local btn = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
-  btn:SetSize(size, size)
-  btn:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 8)
-  btn:SetFrameLevel((parent:GetFrameLevel() or 1) + 5)
-  btn:SetText("")
-  if btn.ButtonText then
-    btn.ButtonText:SetText("")
-  end
-  local icon = btn:CreateTexture(nil, "OVERLAY")
-  icon:SetSize(math.max(12, size - 8), math.max(12, size - 8))
-  icon:SetPoint("CENTER", 0, 0)
-  if iconPath then
-    icon:SetTexture(iconPath)
-  end
-  btn.icon = icon
-  return btn
+-- Flat button (or the Blizzard template when FLAT_UI is off), see UI/Lib/Button.lua.
+local function makeButton(parent, opts)
+  return Fundraiser.UI.Lib.Button(parent, opts)
 end
 
 -- Default placement: top edge ~1/8 down the screen, above action bars / unit frames.
@@ -470,18 +417,25 @@ function Window:Ensure()
   f.goalGold = field("LABEL_GOAL_GOLD", "FundraiserGoalGold", 80)
   f.goal = field("LABEL_GOAL_NOTE", "FundraiserGoalNote", 240)
 
-  local publish = CreateFrame("Button", "FundraiserPublishButton", create, "UIPanelButtonTemplate")
-  publish:SetSize(140, 24)
+  local publish = makeButton(create, {
+    name = "FundraiserPublishButton",
+    text = Fundraiser:T("BTN_PUBLISH"),
+    width = 140,
+    height = 24,
+    kind = "primary",
+  })
   publish:SetPoint("TOPLEFT", MARGIN, cy - 4)
-  publish:SetText(Fundraiser:T("BTN_PUBLISH"))
   publish:SetScript("OnClick", function()
     Window:Publish()
   end)
 
-  local cancel = CreateFrame("Button", "FundraiserCreateCancelButton", create, "UIPanelButtonTemplate")
-  cancel:SetSize(100, 24)
+  local cancel = makeButton(create, {
+    name = "FundraiserCreateCancelButton",
+    text = Fundraiser:T("BTN_CANCEL"),
+    width = 100,
+    height = 24,
+  })
   cancel:SetPoint("LEFT", publish, "RIGHT", 8, 0)
-  cancel:SetText(Fundraiser:T("BTN_CANCEL"))
   cancel:SetScript("OnClick", function()
     Window:ShowStatus()
   end)
@@ -553,9 +507,12 @@ function Window:BuildShell(f)
 
   f.navButtons = {}
   for _, item in ipairs(NAV_ITEMS) do
-    local b = CreateFrame("Button", "FundraiserNav_" .. item.page, f, "UIPanelButtonTemplate")
-    b:SetSize(NAV_W - 20, 26)
-    b:SetText(Fundraiser:T(item.key))
+    local b = makeButton(f, {
+      name = "FundraiserNav_" .. item.page,
+      text = Fundraiser:T(item.key),
+      width = NAV_W - 20,
+      height = 26,
+    })
     b:SetScript("OnClick", function()
       if item.action == "donation" then
         Window:ShowPage("donation")
@@ -583,15 +540,14 @@ function Window:BuildShell(f)
   end
 
   -- Top bar actions, right-aligned, left to right: [refresh] current page, [-] end event, [+] new event.
-  local refresh = makeCardPanelIconButton(f, "FundraiserRefreshButton", "Interface\\Buttons\\UI-RefreshButton")
+  local refresh = makeButton(f, {
+    name = "FundraiserRefreshButton",
+    width = CARD_ACTION_BTN_SIZE,
+    height = CARD_ACTION_BTN_SIZE,
+    icon = "Interface\\Buttons\\UI-RefreshButton",
+  })
   refresh:ClearAllPoints()
   refresh:SetPoint("TOPRIGHT", -16, bandTop - 18)
-  if refresh.icon then
-    local tex = refresh.icon:GetTexture()
-    if not tex or tex == "" then
-      refresh.icon:SetTexture("Interface\\Buttons\\UI-RotationRight-Button-Up")
-    end
-  end
   refresh:SetScript("OnClick", function()
     Window:RefreshCurrent()
   end)
@@ -601,19 +557,16 @@ function Window:BuildShell(f)
   refresh:SetScript("OnLeave", hideTooltip)
   f.refreshBtn = refresh
 
-  -- New event: original Blizzard PlusButton (no panel chrome).
-  local newEvent = makeCardIconButton(f, "FundraiserNewEventButton")
+  -- New event: primary "+" button.
+  local newEvent = makeButton(f, {
+    name = "FundraiserNewEventButton",
+    width = CARD_ACTION_BTN_SIZE,
+    height = CARD_ACTION_BTN_SIZE,
+    glyph = "+",
+    kind = "primary",
+  })
   newEvent:ClearAllPoints()
   newEvent:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
-  trySetIcon(
-    newEvent,
-    "Interface\\Buttons\\UI-PlusButton-Up",
-    "Interface\\Buttons\\UI-PlusButton-Down",
-    "Interface\\Buttons\\UI-PlusButton-Hilight"
-  )
-  if not newEvent:GetNormalTexture() then
-    makeTextIconFallback(newEvent, "+")
-  end
   newEvent:SetScript("OnClick", function()
     Window:ShowCreate()
   end)
@@ -623,22 +576,16 @@ function Window:BuildShell(f)
   newEvent:SetScript("OnLeave", hideTooltip)
   f.newEventBtn = newEvent
 
-  -- End event: MinusButton (archive + guild campaign wipe).
-  local endEvent = makeCardIconButton(f, "FundraiserEndEventButton")
+  -- End event: red "-" button (archive + guild campaign wipe).
+  local endEvent = makeButton(f, {
+    name = "FundraiserEndEventButton",
+    width = CARD_ACTION_BTN_SIZE,
+    height = CARD_ACTION_BTN_SIZE,
+    glyph = "-",
+    kind = "danger",
+  })
   endEvent:ClearAllPoints()
   endEvent:SetPoint("RIGHT", newEvent, "LEFT", -4, 0)
-  trySetIcon(
-    endEvent,
-    "Interface\\Buttons\\UI-MinusButton-Up",
-    "Interface\\Buttons\\UI-MinusButton-Down",
-    "Interface\\Buttons\\ButtonHilight-Square"
-  )
-  if endEvent.SetDisabledTexture then
-    endEvent:SetDisabledTexture("Interface\\Buttons\\UI-MinusButton-Disabled")
-  end
-  if not endEvent:GetNormalTexture() then
-    makeTextIconFallback(endEvent, "-")
-  end
   endEvent:SetScript("OnClick", function()
     Window:ConfirmEndEvent()
   end)
