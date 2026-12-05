@@ -65,7 +65,7 @@ With `Config.DEBUG = true`:
 3. Members: donate gold to the guild vault. It is recorded for you; the popup shows your total.
 4. Officers after a donation drive: open the guild bank, then **Add donation** -> **Import money log** to add deposits from members without the addon.
 
-Close windows with the frame X or Escape (`UISpecialFrames`).
+Close windows with the X in the title bar or Escape (`UISpecialFrames`). The minimap button (drag to move; `MINIMAP_BUTTON`) opens and closes the window.
 
 ### Options (Settings -> AddOns -> Fundraiser)
 
@@ -95,6 +95,8 @@ Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and comp
 | `BACKUP_ONLY_OPTION` | `true` | Options **Only backup** row; sends the flag in HELLO (`false` = hidden, ignored) |
 | `BACKUP_ONLY_DEFAULT` | `false` | File default for Only backup when SavedVariables are not restored |
 | `ADMIN_UI` | `true` | Main window |
+| `FLAT_UI` | `true` | Flat dark window with a title bar (`false` = Blizzard frame template) |
+| `MINIMAP_BUTTON` | `true` | Minimap button that toggles the window (position saved in SavedVariables) |
 | `LEDGER` | `true` | Ledger recording + officer ledger UI |
 | `LEDGER_AUTO_REFRESH` | `true` | Redraw the open ledger page when a row arrives |
 | `GUILDBANK` | `true` | Record your own guild vault gold deposits (needs `LEDGER`) |

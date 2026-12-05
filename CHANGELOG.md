@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Flat dark window (title bar, 1 px border, Escape to close) in the style of the PvP Brackets addons, behind `Config.FLAT_UI` (`false` keeps the Blizzard frame). The theme and window helpers are in `UI/Lib/`.
+- Minimap button that toggles the window; drag it to move it, the position is saved in `FundraiserDB`. Behind `Config.MINIMAP_BUTTON`.
+- Fundraiser logo (leather coin pouch) on the AddOn list, the window header and the minimap button.
 - **Remove duplicates** button (Ledger, add donation page, officers; `Config.CLEANUP_ENABLED`) removes duplicate guild bank rows left by earlier imports. With the guild bank open the money log is the truth for its window; older rows are collapsed by donor, amount and time. Removals are synced to peers and need a confirmation.
 - **Sync campaign** button (Options, Danger zone) and `/fundraiser sync` for officers: re-sends the active campaign and its ledger to online guild members, so members who logged in with no campaign can get it without the original publisher. Behind `Config.FORCE_SYNC`, with a 30 s cooldown.
 - A client with no campaign repeats its login handshake after 15 s and 45 s.
