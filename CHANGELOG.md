@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A client with no campaign repeats its login handshake after 15 s and 45 s.
 
 ### Changed
-- Tooltips are shorter: one plain line each instead of a full explanation. The minimap button has no tooltip. Confirmation dialogs are unchanged.
+- Tooltips are shorter: one plain line each instead of a full explanation. The minimap button tooltip is only the name and the version. Confirmation dialogs are unchanged.
 - The Home chart "Raised over time" is now **Amount donated by**: a bar chart with one bar per donor (largest first, up to 12), labelled with initials. Hover a bar for the full name, amount and share of all donations; "+N more" shows when more donors donated. The goal line and legend are gone (the progress bar shows the goal).
 - `DEFAULT_MIN_ADMIN_RANK` now defaults to 99, so everyone has access to the admin section until an officer lowers the minimum rank in Options.
 - A campaign from a different officer only replaces the current one if it was published later, so an officer holding an old campaign can no longer overwrite a newer one.

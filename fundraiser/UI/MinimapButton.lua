@@ -43,6 +43,28 @@ function MinimapButton.AngleFromOffset(dx, dy)
   return angle
 end
 
+--- Version shown under the name in the tooltip: the TOC version when the packager filled it in
+--- (no "@" placeholder left), else Config.VERSION, else nil. Pure.
+function MinimapButton.VersionText(tocVersion, configVersion)
+  if type(tocVersion) == "string" and tocVersion ~= "" and not tocVersion:find("@", 1, true) then
+    return tocVersion
+  end
+  if type(configVersion) == "string" and configVersion ~= "" then
+    return configVersion
+  end
+  return nil
+end
+
+local function addonVersion()
+  local toc
+  if C_AddOns and C_AddOns.GetAddOnMetadata then
+    toc = C_AddOns.GetAddOnMetadata("fundraiser", "Version")
+  elseif GetAddOnMetadata then
+    toc = GetAddOnMetadata("fundraiser", "Version")
+  end
+  return MinimapButton.VersionText(toc, Fundraiser.Config and Fundraiser.Config.VERSION)
+end
+
 local function store()
   return Fundraiser.Adapters and Fundraiser.Adapters.Store
 end
@@ -79,6 +101,19 @@ function MinimapButton:Create()
 
   button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
+  -- Tooltip: just the addon name with the version in yellow below.
+  button:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText(Fundraiser:T("WINDOW_TITLE"), 1, 1, 1)
+    local version = addonVersion()
+    if version then
+      GameTooltip:AddLine(version, 1, 0.82, 0)
+    end
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
   button:SetScript("OnClick", function()
     Fundraiser:ToggleWindow()
   end)

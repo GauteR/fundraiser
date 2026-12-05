@@ -52,6 +52,14 @@ do
   assert_eq(MB.RadiusFor(nil), 80, "unknown width falls back to the default radius")
 end
 
+-- Scenario: the tooltip version comes from the TOC unless the packager placeholder is still there
+do
+  assert_eq(MB.VersionText("1.2.3", "1.0.0"), "1.2.3", "version: TOC wins")
+  assert_eq(MB.VersionText("@project-version@", "1.0.2"), "1.0.2", "version: placeholder falls back to Config")
+  assert_eq(MB.VersionText(nil, "1.0.2"), "1.0.2", "version: no TOC value falls back to Config")
+  assert_eq(MB.VersionText("", ""), nil, "version: nothing known")
+end
+
 -- Scenario: the dragged angle is saved in FundraiserDB and a missing value stays nil
 do
   FundraiserDB = nil
