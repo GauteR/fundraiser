@@ -51,7 +51,7 @@ Fundraiser.Config = {
   -- the goal (Domain/Reminder.lua), so there is no per-event or per-user interval.
   REMINDER_BASE_INTERVAL = 86400,
   -- When no event exists yet, admin UI requires rankIndex <= this (0 = GM).
-  DEFAULT_MIN_ADMIN_RANK = 1,
+  DEFAULT_MIN_ADMIN_RANK = 99,
 
   -- Presence: HELLO older than this is treated as stale (seconds).
   PRESENCE_STALE = 600,
