@@ -29,6 +29,8 @@ Adapters/GuildBank.lua
 Adapters/PopupTrigger.lua
 Adapters/Debug.lua
 Core.lua
+UI/Lib/Theme.lua
+UI/Lib/Frame.lua
 UI/Reminder.lua
 UI/Window.lua
 UI/Ledger.lua

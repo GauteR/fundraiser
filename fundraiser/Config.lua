@@ -22,6 +22,8 @@ Fundraiser.Config = {
   -- rank); others see them read-only. Personal choices stay open to everyone.
   DEFAULTS_ADMIN_ONLY = true,
   ADMIN_UI = true,
+  -- Flat dark window (title bar, 1 px border) instead of the Blizzard BasicFrameTemplateWithInset.
+  FLAT_UI = true,
   -- Admin window: end active campaign (archive + guild wipe) without publishing a new event.
   END_EVENT = true,
   LEDGER = true,

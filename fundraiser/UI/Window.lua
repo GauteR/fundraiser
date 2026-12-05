@@ -83,7 +83,17 @@ local function confirmAction(dialogKey, textKey, onAccept)
   onAccept()
 end
 
+local function flatUi()
+  local cfg = Fundraiser.Config
+  return cfg and cfg.FLAT_UI and Fundraiser.UI.Lib and Fundraiser.UI.Lib.CreateWindow ~= nil
+end
+
 local function applyCardBackdrop(frame)
+  if flatUi() then
+    local Lib = Fundraiser.UI.Lib
+    Lib.ApplyPanelStyle(frame, Lib.Theme.CARD_BG, Lib.Theme.BORDER)
+    return
+  end
   if frame.SetBackdrop then
     frame:SetBackdrop({
       bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -206,7 +216,19 @@ function Window:Ensure()
     return self.frame
   end
 
-  local f = CreateFrame("Frame", "FundraiserFrame", UIParent, "BasicFrameTemplateWithInset")
+  local flat = flatUi()
+  local f
+  if flat then
+    -- Flat window: registers itself for Escape (UISpecialFrames) and draws its own title bar.
+    f = Fundraiser.UI.Lib.CreateWindow({
+      name = "FundraiserFrame",
+      title = Fundraiser:T("WINDOW_TITLE"),
+      width = SHELL_W,
+      height = SHELL_H,
+    })
+  else
+    f = CreateFrame("Frame", "FundraiserFrame", UIParent, "BasicFrameTemplateWithInset")
+  end
   f:SetSize(SHELL_W, SHELL_H)
   f:SetFrameStrata("DIALOG")
   if f.SetToplevel then
@@ -227,7 +249,9 @@ function Window:Ensure()
   if f.TitleText then
     f.TitleText:SetText(Fundraiser:T("WINDOW_TITLE"))
   end
-  tinsert(UISpecialFrames, "FundraiserFrame")
+  if not flat then
+    tinsert(UISpecialFrames, "FundraiserFrame")
+  end
 
   -- Status dashboard (default).
   self:BuildShell(f)
