@@ -141,6 +141,7 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua "$REPO_ROOT/tests/test_admin_summary.lua"
   lua "$REPO_ROOT/tests/test_release_meta.lua"
   lua "$REPO_ROOT/tests/test_shell_pages.lua"
+  lua "$REPO_ROOT/tests/test_donor_chart.lua"
   lua "$REPO_ROOT/tests/test_roster_name.lua"
   lua "$REPO_ROOT/tests/test_guildbank_kind.lua"
   lua "$REPO_ROOT/tests/test_guildbank_record.lua"
