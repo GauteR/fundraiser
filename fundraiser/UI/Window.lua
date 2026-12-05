@@ -16,8 +16,7 @@ local NAV_W = 140
 -- Logo band under the title bar; page panels start this far below the frame top.
 local HEADER_H = 56
 local TITLE_BAR_H = 26
--- Placeholder until the real logo texture is added (path or file id).
-local LOGO_TEXTURE = "Interface\\Icons\\INV_Misc_Coin_01"
+local LOGO_TEXTURE = "Interface\\AddOns\\fundraiser\\Media\\logo"
 local LOGO_SIZE = 44
 local SHELL_W = NAV_W + FRAME_WIDTH
 -- Tall enough for event + progress/ledger + chart + Settings row above the inset edge.
