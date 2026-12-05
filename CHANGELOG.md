@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The Ledger card on Home shows **Remaining** (goal minus raised, never below 0) when the event has a gold goal.
 - Flat buttons in the window and the ledger forms: dark fill with a thin border that lights up on hover, a gold border and text on the current menu page, a gold accent on primary actions (Publish, Add donation, +) and red for End event (-). Behind `Config.FLAT_UI`; Options keeps the Blizzard look. The component is `UI/Lib/Button.lua`.
 - Flat dark window (title bar, 1 px border, Escape to close) in the style of the PvP Brackets addons, behind `Config.FLAT_UI` (`false` keeps the Blizzard frame). The theme and window helpers are in `UI/Lib/`.
 - Minimap button that toggles the window; drag it to move it, the position is saved in `FundraiserDB`. Behind `Config.MINIMAP_BUTTON`.

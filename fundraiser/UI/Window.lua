@@ -1076,15 +1076,21 @@ function Window:Refresh()
       end,
     }, event.id)
     local ledger = Summary.Ledger(rows, total)
+    -- "Remaining" only when the event has a numeric goal.
+    local remaining = Summary.Progress(ledger.total, status.goalCopper or 0)
+    local lines = {}
     if ledger.count == 0 then
-      f.ledgerStatus:SetText(Fundraiser:T("LEDGER_EMPTY"))
+      lines[1] = Fundraiser:T("LEDGER_EMPTY")
     else
-      f.ledgerStatus:SetText(
-        Fundraiser:T("LEDGER_TOTAL_FMT", money(ledger.total))
-          .. "\n"
-          .. Fundraiser:T("LEDGER_COUNT_FMT", ledger.count)
-      )
+      lines[1] = Fundraiser:T("LEDGER_TOTAL_FMT", money(ledger.total))
     end
+    if remaining.hasGoal then
+      lines[#lines + 1] = Fundraiser:T("LEDGER_REMAINING_FMT", money(remaining.remaining))
+    end
+    if ledger.count > 0 then
+      lines[#lines + 1] = Fundraiser:T("LEDGER_COUNT_FMT", ledger.count)
+    end
+    f.ledgerStatus:SetText(table.concat(lines, "\n"))
   else
     f.ledgerStatus:SetText(Fundraiser:T("LEDGER_OFFICER_ONLY"))
   end
