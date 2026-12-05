@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
 ### Added
 - The "Amount donated by" chart fills the rest of the Home page height instead of a fixed 168 px card.
 - The event card on Home shows when the event started (the publish date) next to the revision.
@@ -15,16 +17,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flat dark window (title bar, 1 px border, Escape to close) in the style of the PvP Brackets addons, behind `Config.FLAT_UI` (`false` keeps the Blizzard frame). The theme and window helpers are in `UI/Lib/`.
 - Minimap button that toggles the window; drag it to move it, the position is saved in `FundraiserDB`. Behind `Config.MINIMAP_BUTTON`.
 - Fundraiser logo (leather coin pouch) on the AddOn list, the window header and the minimap button.
-- **Remove duplicates** button (Ledger, add donation page, officers; `Config.CLEANUP_ENABLED`) removes duplicate guild bank rows left by earlier imports. With the guild bank open the money log is the truth for its window; older rows are collapsed by donor, amount and time. Removals are synced to peers and need a confirmation.
-- **Sync campaign** button (Options, Danger zone) and `/fundraiser sync` for officers: re-sends the active campaign and its ledger to online guild members, so members who logged in with no campaign can get it without the original publisher. Behind `Config.FORCE_SYNC`, with a 30 s cooldown.
-- A client with no campaign repeats its login handshake after 15 s and 45 s.
 
 ### Changed
 - Tooltips are shorter: one plain line each instead of a full explanation. The minimap button tooltip is only the name and the version. Confirmation dialogs are unchanged.
 - The Home chart "Raised over time" is now **Amount donated by**: a bar chart with one bar per donor (largest first, up to 12), labelled with initials. Hover a bar for the full name, amount and share of all donations; "+N more" shows when more donors donated. The goal line and legend are gone (the progress bar shows the goal).
+
+## [1.0.2] - 2026-12-05
+
+### Added
+- **Remove duplicates** button (Ledger, add donation page, officers; `Config.CLEANUP_ENABLED`) removes duplicate guild bank rows left by earlier imports. With the guild bank open the money log is the truth for its window; older rows are collapsed by donor, amount and time. Removals are synced to peers and need a confirmation.
+- **Sync campaign** button (Options, Danger zone) and `/fundraiser sync` for officers: re-sends the active campaign and its ledger to online guild members, so members who logged in with no campaign can get it without the original publisher. Behind `Config.FORCE_SYNC`, with a 30 s cooldown.
+- A client with no campaign repeats its login handshake after 15 s and 45 s.
+- Silly donor titles shown in the popup under your donated total (Window Shopper up to Lord of the Vault, by gold given). Pure bling, no effect on anything else.
+- Officers: **Import money log** on the Add donation page adds the guild bank deposits of players without the addon. Open the guild bank first. Only deposits made since the event was published are added, and deposits already in the ledger (including ones donors recorded themselves) are skipped. The money log only has the hour, so check the result after importing near an hour boundary. The money log API names are unverified on Forever. ([#122](https://github.com/GauteR/fundraiser/issues/122))
+- A new donation popup: centered on screen with a transparent background, coin and bag icons, large outlined fonts and a fade in and out. It shows once after login or /reload and when you open the guild bank during an active event, shows what remains until the goal and your own donated total at the bottom, and a click dismisses it. It gets rarer the more you have given, by your share of the event goal: under 1% every interval, under 5% every 3rd, under 10% every 10th, and from 10% never. An event without a goal always uses the plain interval. **Only backup** still switches it off. It is not tied to the Blizzard mailbox any more. ([#121](https://github.com/GauteR/fundraiser/issues/121), [#112](https://github.com/GauteR/fundraiser/issues/112))
+- Guild bank: your own gold deposits to the guild vault are recorded in the ledger automatically (kind `guildbank`) and shared with the guild, even with **Only backup** on. The same deposit is never recorded twice, and deposits from before the event was published are ignored. `Config.GUILDBANK` turns it off. The bank API names are unverified on Forever. ([#120](https://github.com/GauteR/fundraiser/issues/120))
+- `/fundraiser backup` turns **Only backup** on or off from chat: no argument toggles, `on` / `off` set it, `status` shows it. ([#88](https://github.com/GauteR/fundraiser/issues/88))
+- **Only backup** option (Settings -> AddOns -> Fundraiser): keep Fundraiser installed to help back up the guild data without taking part. Officers see such members as **Only backup**. `Config.BACKUP_ONLY_OPTION` turns the feature off. ([#84](https://github.com/GauteR/fundraiser/issues/84))
+- The Ledger page updates by itself while it is open. `Config.LEDGER_AUTO_REFRESH` turns it off. ([#55](https://github.com/GauteR/fundraiser/issues/55))
+
+### Changed
 - `DEFAULT_MIN_ADMIN_RANK` now defaults to 99, so everyone has access to the admin section until an officer lowers the minimum rank in Options.
 - A campaign from a different officer only replaces the current one if it was published later, so an officer holding an old campaign can no longer overwrite a newer one.
 - The Ledger page says the campaign has not been received yet (instead of telling members to publish one).
+- Settings -> AddOns -> Fundraiser: the Defaults (minimum admin rank) can only be changed by guild admins. Other members see them read-only with a hint. `Config.DEFAULTS_ADMIN_ONLY` turns it off. ([#85](https://github.com/GauteR/fundraiser/issues/85))
 
 ### Fixed
 - Importing the guild money log (or a donor deposit plus an import) no longer adds the same deposit again. The log only gives a whole-hour age, so the reconstructed time changed with each import and defeated the id check; rows are now matched by donor, amount and time closeness. Two real identical deposits in the same hour stay two rows.
@@ -37,15 +53,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The donation target character: events no longer have one, and officers add and view ledger rows. The EVENT message keeps an empty field in its place, so older clients still decode it.
 - The mailbox reminder popup. It is replaced by the popup described under Added.
 - The reminder interval setting (per event and in Options). The popup already gets rarer the more you give, so the base interval is now fixed at 24 hours (`Config.REMINDER_BASE_INTERVAL`). The EVENT message keeps the interval field so older clients still accept events; it is ignored on receive. Any saved interval is ignored.
-
-### Changed
-- Settings -> AddOns -> Fundraiser: the Defaults (minimum admin rank) can only be changed by guild admins. Other members see them read-only with a hint. `Config.DEFAULTS_ADMIN_ONLY` turns it off. ([#85](https://github.com/GauteR/fundraiser/issues/85))
-
-### Added
-- Silly donor titles shown in the popup under your donated total (Window Shopper up to Lord of the Vault, by gold given). Pure bling, no effect on anything else.
-- Officers: **Import money log** on the Add donation page adds the guild bank deposits of players without the addon. Open the guild bank first. Only deposits made since the event was published are added, and deposits already in the ledger (including ones donors recorded themselves) are skipped. The money log only has the hour, so check the result after importing near an hour boundary. The money log API names are unverified on Forever. ([#122](https://github.com/GauteR/fundraiser/issues/122))
-- A new donation popup: centered on screen with a transparent background, coin and bag icons, large outlined fonts and a fade in and out. It shows once after login or /reload and when you open the guild bank during an active event, shows what remains until the goal and your own donated total at the bottom, and a click dismisses it. It gets rarer the more you have given, by your share of the event goal: under 1% every interval, under 5% every 3rd, under 10% every 10th, and from 10% never. An event without a goal always uses the plain interval. **Only backup** still switches it off. It is not tied to the Blizzard mailbox any more. ([#121](https://github.com/GauteR/fundraiser/issues/121), [#112](https://github.com/GauteR/fundraiser/issues/112))
-- Guild bank: your own gold deposits to the guild vault are recorded in the ledger automatically (kind `guildbank`) and shared with the guild, even with **Only backup** on. The same deposit is never recorded twice, and deposits from before the event was published are ignored. `Config.GUILDBANK` turns it off. The bank API names are unverified on Forever. ([#120](https://github.com/GauteR/fundraiser/issues/120))
-- `/fundraiser backup` turns **Only backup** on or off from chat: no argument toggles, `on` / `off` set it, `status` shows it. ([#88](https://github.com/GauteR/fundraiser/issues/88))
-- **Only backup** option (Settings -> AddOns -> Fundraiser): keep Fundraiser installed to help back up the guild data without taking part. Officers see such members as **Only backup**. `Config.BACKUP_ONLY_OPTION` turns the feature off. ([#84](https://github.com/GauteR/fundraiser/issues/84))
-- The Ledger page updates by itself while it is open. `Config.LEDGER_AUTO_REFRESH` turns it off. ([#55](https://github.com/GauteR/fundraiser/issues/55))
