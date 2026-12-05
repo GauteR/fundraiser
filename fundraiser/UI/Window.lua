@@ -1043,7 +1043,13 @@ function Window:Refresh()
   local status = Summary.EventStatus(event)
   if status.hasEvent then
     f.eventNameFs:SetText(status.name)
-    f.eventDetailFs:SetText(Fundraiser:T("STATUS_EVENT_DETAIL_FMT", status.revision))
+    if status.startedAt > 0 and date then
+      f.eventDetailFs:SetText(
+        Fundraiser:T("STATUS_EVENT_STARTED_FMT", date("%d %b %Y", status.startedAt), status.revision)
+      )
+    else
+      f.eventDetailFs:SetText(Fundraiser:T("STATUS_EVENT_DETAIL_FMT", status.revision))
+    end
     if status.goalNote ~= "" then
       f.eventNoteFs:SetText(Fundraiser:T("STATUS_GOAL_NOTE_FMT", status.goalNote))
     else

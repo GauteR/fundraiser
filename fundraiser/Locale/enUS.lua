@@ -66,6 +66,7 @@ L.LEDGER_NO_EVENT =
   "No campaign received yet. It arrives when an officer who has it is online; officers can press Sync campaign in Options to re-send it."
 L.STATUS_NO_EVENT = "No active event. Press New event to publish one."
 L.STATUS_EVENT_DETAIL_FMT = "Revision %d"
+L.STATUS_EVENT_STARTED_FMT = "Started %s - Revision %d"
 L.STATUS_GOAL_NOTE_FMT = "Note: %s"
 L.CARD_EVENT = "Event"
 L.CARD_PROGRESS = "Progress"
