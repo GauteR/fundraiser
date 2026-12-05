@@ -114,9 +114,19 @@ do
   assert_eq(decoded.intervalSeconds, nil, "interval ignored on decode")
 end
 
+-- Scenario: Shipped default makes everyone an admin
+do
+  -- Given the shipped Config default (99), any rank can manage
+  assert_eq(Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK, 99, "shipped default min admin rank")
+  assert_true(Roles.CanManageFundraiser(5, nil), "everyone manages by default")
+end
+
+-- The role-gate scenarios below assume officers-only; the rest of this file keeps rank 1
+Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK = 1
+
 -- Scenario: Role gates for officers / members
 do
-  -- Given an active event and Config DEFAULT_MIN_ADMIN_RANK
+  -- Given an active event and Config DEFAULT_MIN_ADMIN_RANK = 1
   -- When checking view/write/manage
   -- Then officers pass; members fail
   assert_true(Roles.CanViewLedger(ev, 0, "GM"), "officer view")

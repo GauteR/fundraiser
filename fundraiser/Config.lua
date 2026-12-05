@@ -50,7 +50,7 @@ Fundraiser.Config = {
   -- Base reminder interval in seconds. Fixed: the popup gets rarer with the donor's share of
   -- the goal (Domain/Reminder.lua), so there is no per-event or per-user interval.
   REMINDER_BASE_INTERVAL = 86400,
-  -- When no event exists yet, admin UI requires rankIndex <= this (0 = GM).
+  -- Admin UI requires rankIndex <= this (0 = GM). 99 = everyone, so anyone can set the addon up.
   DEFAULT_MIN_ADMIN_RANK = 99,
 
   -- Presence: HELLO older than this is treated as stale (seconds).

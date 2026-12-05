@@ -101,7 +101,7 @@ Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and comp
 | `LEADERBOARD_EXCLUDED_RANK` | `0` | Donations from this guild rank index (0 = Guild Master) count towards the total but not as top contributor; `nil` counts everyone |
 | `DEBUG` | `true` | Solo sim: `/fundraiser debug ...` (not in Options) |
 | `REMINDER_BASE_INTERVAL` | `86400` | Base popup interval in seconds (fixed; gets rarer with the donor's share of the goal) |
-| `DEFAULT_MIN_ADMIN_RANK` | `1` | Global admin gate: rank <= this (Options overlay) |
+| `DEFAULT_MIN_ADMIN_RANK` | `99` | Global admin gate: rank <= this (Options overlay). 99 = everyone is admin until an officer lowers it |
 | `PRESENCE_STALE` | `600` | HELLO freshness for install presence |
 | `SLASH_COMMAND` | `"/fundraiser"` | Slash command |
 

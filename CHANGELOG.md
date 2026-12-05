@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A client with no campaign repeats its login handshake after 15 s and 45 s.
 
 ### Changed
+- `DEFAULT_MIN_ADMIN_RANK` now defaults to 99, so everyone has access to the admin section until an officer lowers the minimum rank in Options.
 - A campaign from a different officer only replaces the current one if it was published later, so an officer holding an old campaign can no longer overwrite a newer one.
 - The Ledger page says the campaign has not been received yet (instead of telling members to publish one).
 

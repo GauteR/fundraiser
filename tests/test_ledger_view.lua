@@ -4,6 +4,7 @@ local root = arg and arg[0] and arg[0]:match("(.+)[/\\]") or "."
 local repo = root .. "/.."
 
 dofile(repo .. "/fundraiser/Config.lua")
+Fundraiser.Config.DEFAULT_MIN_ADMIN_RANK = 1 -- shipped default is 99 (everyone); these tests assume officers-only
 dofile(repo .. "/fundraiser/Domain/Event.lua")
 dofile(repo .. "/fundraiser/Domain/Rank.lua")
 dofile(repo .. "/fundraiser/Domain/Roles.lua")
