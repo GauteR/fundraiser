@@ -3,6 +3,7 @@
 local root = arg and arg[0] and arg[0]:match("(.+)[/\\]") or "."
 local repo = root .. "/.."
 
+dofile(repo .. "/fundraiser/Domain/Roles.lua")
 dofile(repo .. "/fundraiser/Domain/AdminSummary.lua")
 
 local failed = 0
@@ -75,32 +76,66 @@ do
   assert_true(not p.hasGoal, "progress: no goal")
 end
 
--- Scenario: DailySeries buckets and cumulative
+-- Scenario: initials come from each word of a Forever name
 do
-  local day = 86400
-  local rows = {
-    { copper = 100, at = day * 2 + 10 },
-    { copper = 50, at = day * 1 + 5 },
-    { copper = 25, at = day * 1 + 100 },
-    { copper = 200, at = day * 3 + 1 },
-  }
-  local s = AdminSummary.DailySeries(rows, 500, day)
-  assert_eq(#s.points, 3, "series: three days")
-  assert_eq(s.points[1].day, day, "series: day1")
-  assert_eq(s.points[1].copper, 75, "series: day1 copper")
-  assert_eq(s.points[1].cumulative, 75, "series: day1 cum")
-  assert_eq(s.points[2].copper, 100, "series: day2 copper")
-  assert_eq(s.points[2].cumulative, 175, "series: day2 cum")
-  assert_eq(s.points[3].cumulative, 375, "series: day3 cum")
-  assert_eq(s.goalCopper, 500, "series: goal")
-  assert_eq(s.maxY, 500, "series: maxY uses goal when higher")
+  assert_eq(AdminSummary.Initials("Mary Jane"), "MJ", "initials: two words")
+  assert_eq(AdminSummary.Initials("thrall"), "T", "initials: one word, upper case")
+  assert_eq(AdminSummary.Initials("  anna   maria  lee "), "AML", "initials: extra spaces")
+  assert_eq(AdminSummary.Initials("a b c d"), "ABC", "initials: at most three")
+  assert_eq(AdminSummary.Initials(""), "?", "initials: empty")
+  assert_eq(AdminSummary.Initials(nil), "?", "initials: nil")
 end
 
--- Scenario: DailySeries maxY follows cumulative when above goal
+-- Scenario: DonorBars sums per donor and sorts largest first
 do
-  local s = AdminSummary.DailySeries({ { copper = 900, at = 10 } }, 100, 86400)
-  assert_eq(s.maxY, 900, "series: maxY from cumulative")
-  assert_eq(#AdminSummary.DailySeries({}, 0).points, 0, "series: empty")
+  local rows = {
+    { name = "Anna Berg", copper = 100, kind = "manual" },
+    { name = "Carl Dahl", copper = 500, kind = "guildbank" },
+    { name = "anna berg-Realm", copper = 250, kind = "guildbank" },
+    { name = "Eva Moe", copper = 0 },
+  }
+  local s = AdminSummary.DonorBars(rows)
+  assert_eq(#s.bars, 2, "bars: zero-copper rows are skipped")
+  assert_eq(s.bars[1].name, "Carl Dahl", "bars: largest first")
+  assert_eq(s.bars[1].copper, 500, "bars: first amount")
+  assert_eq(s.bars[2].name, "Anna Berg", "bars: realm and case merge into one donor")
+  assert_eq(s.bars[2].copper, 350, "bars: donor rows are summed")
+  assert_eq(s.bars[2].initials, "AB", "bars: initials")
+  assert_eq(s.maxY, 500, "bars: maxY is the largest donor")
+  assert_eq(s.total, 850, "bars: total")
+  assert_eq(s.hiddenCount, 0, "bars: nothing hidden")
+end
+
+-- Scenario: equal amounts keep a stable order
+do
+  local s = AdminSummary.DonorBars({ { name = "Zed", copper = 5 }, { name = "Amy", copper = 5 } })
+  assert_eq(s.bars[1].name, "Amy", "bars: ties sort by name")
+end
+
+-- Scenario: more donors than bars are counted as hidden
+do
+  local rows = {}
+  for i = 1, 5 do
+    rows[i] = { name = "Donor" .. i, copper = i * 10 }
+  end
+  local s = AdminSummary.DonorBars(rows, 3)
+  assert_eq(#s.bars, 3, "limit: three bars")
+  assert_eq(s.bars[3].copper, 30, "limit: smallest shown is third largest")
+  assert_eq(s.hiddenCount, 2, "limit: two donors hidden")
+  assert_eq(s.hiddenCopper, 30, "limit: hidden amount")
+  assert_eq(s.total, 150, "limit: total includes hidden donors")
+end
+
+-- Scenario: empty and nameless rows
+do
+  local empty = AdminSummary.DonorBars({})
+  assert_eq(#empty.bars, 0, "empty: no bars")
+  assert_eq(empty.maxY, 1, "empty: maxY floor")
+  assert_eq(#AdminSummary.DonorBars(nil).bars, 0, "empty: nil rows")
+  local nameless = AdminSummary.DonorBars({ { copper = 40 }, { name = "  ", copper = 2 } })
+  assert_eq(#nameless.bars, 1, "nameless rows form one donor")
+  assert_eq(nameless.bars[1].copper, 42, "nameless amount")
+  assert_eq(nameless.bars[1].initials, "?", "nameless initials")
 end
 
 if failed > 0 then
