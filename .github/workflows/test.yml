@@ -1,0 +1,37 @@
+name: Lua tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run Lua test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes lua5.1
+
+      - name: Run all tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tests=(tests/test_*.lua)
+          if (( ${#tests[@]} == 0 )); then
+            echo "No tests found in tests/test_*.lua" >&2
+            exit 1
+          fi
+          for test_file in "${tests[@]}"; do
+            echo "Running ${test_file}"
+            lua5.1 "$test_file"
+          done
