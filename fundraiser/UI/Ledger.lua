@@ -288,7 +288,7 @@ function Ledger:Attach(shell)
     f.rows[i] = r
   end
 
-  -- Top bar of the table card (officers), left to right: Add, Edit, Delete. Edit and Delete act on
+  -- Top bar of the table card (officers), left to right: Delete, Edit, Add. Edit and Delete act on
   -- the selected row.
   local function actionButton(name, textKey, tipKey, kind, anchor, relPoint, dx)
     local b = Fundraiser.UI.Lib.Button(card, {
@@ -306,12 +306,12 @@ function Ledger:Attach(shell)
     b:Hide()
     return b
   end
-  f.addBtn = actionButton("FundraiserLedgerAddButton", "BTN_ADD_ROW", "TIP_ADD_ROW", "primary", "TOPRIGHT", "TOPRIGHT", -CARD_PAD - 152)
+  f.addBtn = actionButton("FundraiserLedgerAddButton", "BTN_ADD_ROW", "TIP_ADD_ROW", "primary", "TOPRIGHT", "TOPRIGHT", -CARD_PAD)
   f.addBtn:SetScript("OnClick", function()
     Fundraiser.UI.Window:ShowDonation()
   end)
   if Fundraiser.Config.LEDGER_CRUD then
-    f.deleteBtn = actionButton("FundraiserLedgerDeleteButton", "BTN_DELETE_ROW", "TIP_DELETE_ROW", "danger", "TOPRIGHT", "TOPRIGHT", -CARD_PAD)
+    f.deleteBtn = actionButton("FundraiserLedgerDeleteButton", "BTN_DELETE_ROW", "TIP_DELETE_ROW", "danger", "TOPRIGHT", "TOPRIGHT", -CARD_PAD - 152)
     f.deleteBtn:SetScript("OnClick", function()
       Ledger:ConfirmDeleteSelected()
     end)
