@@ -18,8 +18,17 @@ local function emptyDb()
     reminder = {},
     settings = {},
     archives = {},
+    audit = {},
     resetEpoch = 0,
   }
+end
+
+-- Local audit trail (see Domain/Audit.lua); nil-safe so bare tests without the adapter still work.
+local function audit(action, detail)
+  local A = Fundraiser.Adapters.Audit
+  if A and A.Log then
+    A.Log(action, detail)
+  end
 end
 
 -- Fall back to Config.lua when FundraiserDB.settings is empty (first load / after ResetAll).
@@ -68,10 +77,30 @@ function Store:Load()
   -- Legacy keys from the removed Target page and item lots.
   db.target, db.sharedIgnore, db.lots = nil, nil, nil
   db.archives = db.archives or {}
+  db.audit = db.audit or {}
   db.resetEpoch = tonumber(db.resetEpoch) or 0
   self.db = db
   self:ApplySettingsToConfig()
   return db
+end
+
+function Store:GetAudit()
+  self.db = self.db or self:Load()
+  self.db.audit = self.db.audit or {}
+  return self.db.audit
+end
+
+function Store:AppendAudit(entry)
+  local cfg = Fundraiser.Config or {}
+  local Audit = Fundraiser.Domain.Audit
+  Audit.Append(self:GetAudit(), entry, cfg.AUDIT_MAX or Audit.DEFAULT_MAX)
+  return entry
+end
+
+function Store:ClearAudit()
+  self.db = self.db or self:Load()
+  self.db.audit = {}
+  return self.db.audit
 end
 
 function Store:GetSettings()
@@ -108,9 +137,19 @@ function Store:SetSettings(raw)
   if not normalized then
     return nil, err
   end
+  local before = self:GetSettings()
   self.db = self.db or self:Load()
   self.db.settings = normalized
   self:ApplySettingsToConfig()
+  local changes = {}
+  for _, key in ipairs({ "defaultMinAdminRank", "backupOnly" }) do
+    if before[key] ~= normalized[key] then
+      changes[#changes + 1] = string.format("%s: %s -> %s", key, tostring(before[key]), tostring(normalized[key]))
+    end
+  end
+  if #changes > 0 then
+    audit("SETTINGS", table.concat(changes, "; "))
+  end
   return normalized
 end
 
@@ -132,7 +171,11 @@ end
 
 function Store:SetEvent(event)
   self.db = self.db or self:Load()
+  local before = self.db.event
   self.db.event = event
+  if event and (not before or before.id ~= event.id or before.revision ~= event.revision) then
+    audit("EVENT_SET", string.format("id=%s rev=%s publisher=%s", tostring(event.id), tostring(event.revision), tostring(event.publisher)))
+  end
 end
 
 function Store:GetContributions()
@@ -213,6 +256,7 @@ function Store:ArchiveEvent(event, contributions, archivedAt)
     archivedAt = tonumber(archivedAt) or 0,
   }
   self.db.archives[#self.db.archives + 1] = entry
+  audit("EVENT_ENDED", string.format("id=%s rows=%d", tostring(event.id), #rows))
   while #self.db.archives > MAX_ARCHIVES do
     table.remove(self.db.archives, 1)
   end
@@ -234,6 +278,10 @@ end
 function Store:ResetAll()
   local name = (Fundraiser.Config and Fundraiser.Config.SAVED_VARIABLE) or "FundraiserDB"
   local db = emptyDb()
+  -- The audit trail survives a reset (it records the reset itself).
+  if self.db and type(self.db.audit) == "table" then
+    db.audit = self.db.audit
+  end
   _G[name] = db
   self.db = db
   self:RestoreConfigFileDefaults()
@@ -286,5 +334,6 @@ function Store:ApplyResetScope(scope, forcedEpoch)
       self:BumpResetEpoch()
     end
   end
+  audit("RESET", string.format("scope=%s%s epoch=%d", scope, forcedEpoch ~= nil and " (remote)" or "", self:GetResetEpoch()))
   return true, self:GetResetEpoch()
 end

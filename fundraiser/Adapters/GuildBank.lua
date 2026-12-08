@@ -104,6 +104,10 @@ local function runImport()
     chat(err == "not_allowed" and "CHAT_DONATION_NOT_ALLOWED" or "STATUS_NO_EVENT")
     return
   end
+  Fundraiser.Adapters.Audit.Log(
+    "BANK_IMPORT",
+    string.format("added=%d known=%d skipped=%d", result.added, result.known, result.skipped)
+  )
   chat("CHAT_BANK_IMPORT_DONE_FMT", result.added, result.known, result.skipped)
 end
 
@@ -159,6 +163,35 @@ local function withMoneyLog(fn)
   end
 end
 
+-- Read-only report (officers): ledger vs money log vs bank balance, needs the guild bank open.
+-- fn(report) on success, fn(nil, err) with err "no_bank", "no_event" or "no_api".
+function GuildBank:RequestReconcile(fn)
+  local Store = Fundraiser.Adapters.Store
+  local event = Store:GetEvent()
+  if not event then
+    fn(nil, "no_event")
+    return
+  end
+  if not bankFrameShown() then
+    fn(nil, "no_bank")
+    return
+  end
+  withMoneyLog(function(lines)
+    if not lines then
+      fn(nil, "no_api")
+      return
+    end
+    local balance
+    if type(_G.GetGuildBankMoney) == "function" then
+      local v = _G.GetGuildBankMoney()
+      if not (issecretvalue and issecretvalue(v)) then
+        balance = tonumber(v)
+      end
+    end
+    fn(Fundraiser.Domain.Reconcile.Build(lines, now(), Store:GetContributions(), event.id, balance))
+  end)
+end
+
 -- Officer action: ask the client for the money log and import it once it has arrived.
 function GuildBank:RequestImport()
   if not bankFrameShown() then
@@ -192,6 +225,7 @@ function GuildBank:RequestCleanup()
       opts.dryRun = false
       opts.now = now()
       local done = UC.CleanupGuildBankDuplicates(Sync:StoreDeps(), actor, opts)
+      Fundraiser.Adapters.Audit.Log("BANK_CLEANUP", string.format("removed=%d", done and done.removed or 0))
       chat("CHAT_CLEANUP_DONE_FMT", done and done.removed or 0)
     end
     if StaticPopupDialogs and StaticPopup_Show then

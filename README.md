@@ -13,7 +13,7 @@ Officers publish a shared campaign (name, goal). Members see a centered popup at
 
 ## Features
 
-- Feature flags in [`fundraiser/Config.lua`](fundraiser/Config.lua): `ENABLED`, `COMM`, `RESET_SYNC`, `FORCE_SYNC`, `REMINDER`, `BACKUP_ONLY_OPTION`, `ADMIN_UI`, `END_EVENT`, `LEDGER`, `LEDGER_AUTO_REFRESH`, `GUILDBANK`, `DEBUG`
+- Feature flags in [`fundraiser/Config.lua`](fundraiser/Config.lua): `ENABLED`, `COMM`, `RESET_SYNC`, `FORCE_SYNC`, `REMINDER`, `BACKUP_ONLY_OPTION`, `ADMIN_UI`, `END_EVENT`, `LEDGER`, `LOGIN_RESYNC`, `AUDIT`, `LEDGER_CRUD`, `LEDGER_AUTO_REFRESH`, `GUILDBANK`, `DEBUG`
 - Officer-published event: name, required fundraising goal (gold), optional goal note. Guild only: there is no donation-target character.
 - **Guild bank donations**: your own gold deposits to the guild vault are recorded in the ledger automatically (`GUILDBANK`), even with **Only backup** on. Officers can add deposits from players without the addon with **Import money log** (Add donation page, guild bank open), and add other donations by hand.
 - **Donation popup**: centered, transparent, with icons and large fonts. Shown after login and when you open the guild bank during an active event, with what remains until the goal and what you have donated, plus a silly title for how much you have given at the bottom; click to dismiss. The more you have given (share of the goal: under 1% every 24 hours, under 5% every 3rd, under 10% every 10th, from 10% never), the rarer it gets. **Only backup** (Options or `/fundraiser backup`) turns it off.
@@ -98,6 +98,9 @@ Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and comp
 | `FLAT_UI` | `true` | Flat dark window with a title bar (`false` = Blizzard frame template) |
 | `MINIMAP_BUTTON` | `true` | Minimap button that toggles the window (position saved in SavedVariables) |
 | `LEDGER` | `true` | Ledger recording + officer ledger UI |
+| `LOGIN_RESYNC` | `true` | Keep asking the guild for the campaign + ledger after login (retries at 15 s / 45 s even with a campaign) |
+| `AUDIT` / `AUDIT_MAX` | `true` / `500` | Local audit log page (campaigns, resets, settings, sync, MOTD; not ledger rows) |
+| `LEDGER_CRUD` | `true` | Officer **Edit** / **Delete** of a selected ledger row (needs `LEDGER`) |
 | `LEDGER_AUTO_REFRESH` | `true` | Redraw the open ledger page when a row arrives |
 | `GUILDBANK` | `true` | Record your own guild vault gold deposits (needs `LEDGER`) |
 | `LEADERBOARD_EXCLUDED_RANK` | `0` | Donations from this guild rank index (0 = Guild Master) count towards the total but not as top contributor; `nil` counts everyone |

@@ -151,6 +151,33 @@ do
   assert_eq(res.added, 0, "empty log: nothing added")
 end
 
+-- Scenario: a hand-entered manual row for a deposit in the log counts as known, not added twice
+do
+  local at = NOW - 3 * HOUR
+  local existing = {
+    { id = "manual:Jane Doe:500:1:1", kind = "manual", name = "Jane Doe", detail = "", copper = 500, eventId = "e1", at = at + 600 },
+    { id = "manual:Old Gone:900:1:2", kind = "manual", name = "Old Gone", detail = "", copper = 900, eventId = "e1", at = at },
+  }
+  local deps = newDeps(event, existing)
+  local lines = {
+    { type = "deposit", name = "Jane Doe", copper = 500, hours = 3 },
+    { type = "deposit", name = "Elu Nat", copper = 5000, hours = 3 },
+  }
+  local r = UC.ImportBankLog(deps, lines, officer, NOW)
+  assert_eq(r.known, 1, "manual copy of the deposit is known")
+  assert_eq(r.added, 1, "only the deposit without a row is added")
+  assert_eq(#deps.getContributions(), 3, "no duplicate of the manual row")
+  -- Same donor and amount but a different time far from the manual row is a different deposit.
+  local far = newDeps(event, { { id = "manual:Jane Doe:500:1:9", kind = "manual", name = "Jane Doe", detail = "", copper = 500, eventId = "e1", at = at - 5 * DAY } })
+  local r2 = UC.ImportBankLog(far, { { type = "deposit", name = "Jane Doe", copper = 500, hours = 3 } }, officer, NOW)
+  assert_eq(r2.added, 1, "far-away manual row does not hide a real deposit")
+  -- A manual row typed in a day or two after the deposit still stands for it.
+  local late = newDeps(event, { { id = "manual:Jane Doe:500:1:7", kind = "manual", name = "Jane Doe", detail = "", copper = 500, eventId = "e1", at = at + 2 * DAY } })
+  local r3 = UC.ImportBankLog(late, { { type = "deposit", name = "Jane Doe", copper = 500, hours = 3 } }, officer, NOW)
+  assert_eq(r3.known, 1, "manual row entered two days later is known")
+  assert_eq(r3.added, 0, "no duplicate of the late manual row")
+end
+
 if failed > 0 then
   io.stderr:write(string.format("%d test(s) failed\n", failed))
   os.exit(1)

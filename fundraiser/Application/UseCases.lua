@@ -324,6 +324,65 @@ function UC.AddManualDonation(deps, fields, actor)
   })
 end
 
+-- Shared by edit and delete: permission + active event + store the new list + replicate the row.
+local function changeRow(deps, actor, id, action, op)
+  local Roles = Domain().Roles
+  local Ledger = Domain().Ledger
+  actor = actor or {}
+  local event = deps.getEvent and deps.getEvent() or nil
+  if not event then
+    return nil, "no_event"
+  end
+  if not Roles.CanManageFundraiser(actor.rankIndex, event) then
+    return nil, "not_allowed"
+  end
+  local list = (deps.getContributions and deps.getContributions()) or {}
+  local before
+  for _, row in ipairs(list) do
+    if row.id == id then
+      before = row
+      break
+    end
+  end
+  local result, err = op(Ledger, list)
+  if not result then
+    return nil, err
+  end
+  if result.entry.eventId ~= event.id then
+    return nil, "not_active_event"
+  end
+  if deps.setContributions then
+    deps.setContributions(result.entries)
+  end
+  if deps.broadcastLedgerEntry then
+    deps.broadcastLedgerEntry(result.entry)
+  end
+  -- Adding a row is visible in the ledger; edits and deletes are not, so they go to the audit log.
+  if deps.audit and before then
+    local Audit = Domain().Audit
+    if action == "LEDGER_DELETE" then
+      deps.audit(action, Audit.DescribeRow(before))
+    else
+      deps.audit(action, Audit.DescribeChange(before, result.entry))
+    end
+  end
+  return result.entry
+end
+
+-- Officer edits a ledger row of the active event (name, copper, detail). Returns row | nil, reason.
+function UC.EditLedgerEntry(deps, actor, id, fields)
+  return changeRow(deps, actor, id, "LEDGER_EDIT", function(Ledger, list)
+    return Ledger.EditEntry(list, id, fields, (actor or {}).now)
+  end)
+end
+
+-- Officer removes a ledger row of the active event (tombstone, replicated). Returns tombstone | nil, reason.
+function UC.DeleteLedgerEntry(deps, actor, id)
+  return changeRow(deps, actor, id, "LEDGER_DELETE", function(Ledger, list)
+    return Ledger.RemoveEntry(list, id, (actor or {}).now)
+  end)
+end
+
 -- A donor's own guild bank gold deposit: the acting player is the donor (CanSelfReport), so a member
 -- can only report their own deposit. The id is deterministic (Ledger.GuildBankId), so reporting the
 -- same deposit again, or an officer importing the money log, does not add a second row.
@@ -406,10 +465,9 @@ function UC.ImportBankLog(deps, lines, actor, now)
       -- The same log line gets a slightly different reconstructed time on every import, so match
       -- an existing row (the donor's own or an earlier import) by donor + amount + closeness.
       -- Each row is claimed once: two real identical deposits stay two rows.
-      local idx = Ledger.FindGuildBankMatch(list, deposit.name, deposit.copper, deposit.at, {
-        claimed = claimed,
-        eventId = event.id,
-      })
+      -- A manual row for the same donor and amount is the officer's hand-entered copy of this
+      -- deposit, so it counts as known too (otherwise the import would count it twice).
+      local idx = Ledger.MatchDeposit(list, deposit, { claimed = claimed, eventId = event.id })
       if idx then
         claimed[idx] = true
         result.known = result.known + 1
@@ -554,9 +612,26 @@ function UC.MergeRemoteLedger(deps, remoteEntries, senderName, senderRankIndex)
   end
   local localList = (deps.getContributions and deps.getContributions()) or {}
   local merged = Ledger.Merge(localList, accepted)
-  local _, localSum = Ledger.Fingerprint(localList)
-  local _, mergedSum, _ = Ledger.Fingerprint(merged)
-  local changed = #merged ~= #localList or mergedSum ~= localSum
+  -- Changed when a row is new or any row differs (an edit may change only the name or the note,
+  -- leaving the count and the sum alone).
+  local byId = {}
+  for _, row in ipairs(localList) do
+    byId[row.id] = row
+  end
+  local changed = #merged ~= #localList
+  for _, row in ipairs(merged) do
+    local old = byId[row.id]
+    if not old
+      or old.at ~= row.at
+      or old.copper ~= row.copper
+      or old.name ~= row.name
+      or old.detail ~= row.detail
+      or old.kind ~= row.kind
+    then
+      changed = true
+      break
+    end
+  end
   if changed and deps.setContributions then
     deps.setContributions(merged)
   end

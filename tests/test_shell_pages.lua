@@ -28,6 +28,22 @@ do
   assert_eq(SP.Allowed("unknown", { officer = true }), false, "unknown needs: hidden")
 end
 
+-- Scenario: the advanced page follows the donation permission
+do
+  assert_eq(SP.Resolve("advanced", { ledger = true, donation = true }), "advanced", "advanced page allowed")
+  assert_eq(SP.Resolve("advanced", { ledger = true, donation = false }), "ledger", "advanced falls back")
+  assert_eq(SP.Allowed("donation", { donation = true }), true, "advanced menu entry uses the donation gate")
+end
+
+-- Scenario: the audit page is for officers with the audit flag only
+do
+  assert_eq(SP.Resolve("audit", { officer = true, ledger = true, audit = true }), "audit", "audit page shown")
+  assert_eq(SP.Resolve("audit", { officer = true, ledger = true, audit = false }), "status", "flag off: home")
+  assert_eq(SP.Resolve("audit", { officer = false, ledger = true }), "ledger", "non-officer: ledger")
+  assert_eq(SP.Allowed("audit", { audit = true }), true, "audit entry shown")
+  assert_eq(SP.Allowed("audit", { officer = true }), false, "audit entry hidden without access")
+end
+
 -- Scenario: the target page no longer exists
 do
   assert_eq(SP.Allowed("target", { target = true, officer = true }), false, "target: menu entry gone")

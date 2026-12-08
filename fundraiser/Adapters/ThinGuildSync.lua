@@ -171,6 +171,9 @@ function Sync:BroadcastLedgerSnapshot()
   for _, entry in ipairs(list) do
     self:BroadcastLedgerEntry(entry)
   end
+  if #list > 0 then
+    Fundraiser.Adapters.Audit.Log("SNAPSHOT_SENT", string.format("rows=%d", #list))
+  end
   return true
 end
 
@@ -226,7 +229,10 @@ function Sync:OnAddonMessage(prefix, message, channel, sender)
       self:BroadcastDigest()
     elseif Store:GetEvent() and self:LocalLedgerCount() > 0 then
       -- Same epoch: any peer holding rows can push so officers need not all be online.
-      self:BroadcastLedgerSnapshot()
+      if Sync.SnapshotAllowed(self.lastSnapshotAt, t) then
+        self.lastSnapshotAt = t
+        self:BroadcastLedgerSnapshot()
+      end
     end
     return
   end
@@ -265,7 +271,28 @@ function Sync:OnAddonMessage(prefix, message, channel, sender)
       return
     end
     local senderRank = Roster:RankIndexOfName(sender)
-    UC.MergeRemoteLedger(storeDeps(), { msg }, sender, senderRank)
+    -- A row we already hold that changes is an edit or delete by someone else: log it by name.
+    -- A row we did not have is just new data (counted as one burst line).
+    local existing
+    for _, row in ipairs(Store:GetContributions() or {}) do
+      if row.id == msg.id then
+        existing = row
+        break
+      end
+    end
+    local _, changed = UC.MergeRemoteLedger(storeDeps(), { msg }, sender, senderRank)
+    if changed then
+      if existing then
+        local Audit = Fundraiser.Domain.Audit
+        local removal = (tonumber(msg.copper) or 0) <= 0
+        Fundraiser.Adapters.Audit.Log(
+          removal and "LEDGER_DELETE" or "LEDGER_EDIT",
+          string.format("from %s: %s", tostring(sender), removal and Audit.DescribeRow(existing) or Audit.DescribeChange(existing, msg))
+        )
+      else
+        self:NoteRemoteRows(sender)
+      end
+    end
     return
   end
 
@@ -334,17 +361,73 @@ function Sync:Initialize()
 
   self:BroadcastHello()
   self:BroadcastDigest()
+  if cfg().LOGIN_RESYNC == true then
+    Fundraiser.Adapters.Audit.Log("RESYNC_LOGIN", "HELLO + DIGEST sent, retries after 15 s and 45 s")
+  end
 
-  -- The first handshake can be lost (guild roster not ready, no peer online yet). While there
-  -- is still no campaign, ask again a couple of times.
+  -- The first handshake can be lost (guild roster not ready, no peer online yet), so ask again.
   if C_Timer and C_Timer.After then
-    for _, delay in ipairs({ 15, 45 }) do
+    for _, delay in ipairs(Sync.RetryDelays()) do
       C_Timer.After(delay, function()
-        if not Fundraiser.Adapters.Store:GetEvent() then
+        if Sync.ShouldRetry(cfg(), Fundraiser.Adapters.Store:GetEvent() ~= nil) then
           self:BroadcastHello()
           self:BroadcastDigest()
         end
       end)
     end
   end
+end
+
+-- A snapshot arrives as one LEDGER message per row: fold the rows that changed this client into one
+-- audit line a few seconds after the last one, with the senders involved.
+local REMOTE_FLUSH_DELAY = 5
+
+function Sync:NoteRemoteRows(sender)
+  local stats = self.remoteStats
+  if not stats then
+    stats = { rows = 0, senders = {}, names = {} }
+    self.remoteStats = stats
+    local function flush()
+      self.remoteStats = nil
+      Fundraiser.Adapters.Audit.Log(
+        "SYNC_RECEIVED",
+        string.format("rows=%d from %s", stats.rows, table.concat(stats.names, ", "))
+      )
+    end
+    stats.flush = flush
+    if C_Timer and C_Timer.After then
+      C_Timer.After(REMOTE_FLUSH_DELAY, flush)
+    end
+  end
+  stats.rows = stats.rows + 1
+  if not stats.senders[sender] then
+    stats.senders[sender] = true
+    stats.names[#stats.names + 1] = tostring(sender)
+  end
+  -- Without a timer (tests) every row is its own line.
+  if not (C_Timer and C_Timer.After) then
+    stats.flush()
+  end
+end
+
+-- Login handshake retry schedule (seconds after the initial HELLO/DIGEST).
+function Sync.RetryDelays()
+  return { 15, 45 }
+end
+
+-- LOGIN_RESYNC: always re-ask (peers holding rows push their ledger), even when a campaign is
+-- already known. Without it, retry only while there is no campaign.
+function Sync.ShouldRetry(config, hasEvent)
+  if config and config.LOGIN_RESYNC == true then
+    return true
+  end
+  return not hasEvent
+end
+
+-- Minimum seconds between full ledger pushes triggered by peer HELLOs, so a burst of logins
+-- cannot make this client flood the guild channel. Shorter than the first retry delay.
+Sync.SNAPSHOT_MIN_INTERVAL = 10
+
+function Sync.SnapshotAllowed(lastAt, nowT)
+  return lastAt == nil or (nowT - lastAt) >= Sync.SNAPSHOT_MIN_INTERVAL
 end

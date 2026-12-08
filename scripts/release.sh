@@ -175,6 +175,10 @@ if [[ $SKIP_TESTS -eq 0 ]]; then
   lua tests/test_force_sync.lua
   lua tests/test_minimap_button.lua
   lua tests/test_buttons.lua
+  lua tests/test_login_resync.lua
+  lua tests/test_audit.lua
+  lua tests/test_ledger_crud.lua
+  lua tests/test_reconcile.lua
 fi
 
 RELEASE_SH="$REPO_ROOT/.release/release.sh"

@@ -746,6 +746,7 @@ function Options:Initialize()
       local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
       if Store and Store.ResetAll then
         Store:ResetAll()
+        Fundraiser.Adapters.Audit.Log("RESET", "scope=all (local, Options)")
       end
       AfterLocalDataChange(panel)
     end)
@@ -764,6 +765,7 @@ function Options:Initialize()
       local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
       if Store and Store.ClearPresence then
         Store:ClearPresence()
+        Fundraiser.Adapters.Audit.Log("RESET", "scope=presence (local, Options)")
       end
       AfterLocalDataChange(panel)
     end)
@@ -782,6 +784,7 @@ function Options:Initialize()
       local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
       if Store and Store.ClearLedger then
         Store:ClearLedger()
+        Fundraiser.Adapters.Audit.Log("RESET", "scope=ledger (local, Options)")
       end
       AfterLocalDataChange(panel)
     end)
@@ -800,6 +803,7 @@ function Options:Initialize()
       local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
       if Store and Store.ClearEvent then
         Store:ClearEvent()
+        Fundraiser.Adapters.Audit.Log("RESET", "scope=event (local, Options)")
       end
       AfterLocalDataChange(panel)
     end)

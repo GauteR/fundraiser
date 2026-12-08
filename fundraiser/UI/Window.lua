@@ -432,6 +432,9 @@ function Window:Ensure()
   if Fundraiser.UI.Ledger and Fundraiser.UI.Ledger.Attach then
     Fundraiser.UI.Ledger:Attach(f)
   end
+  if Fundraiser.UI.Audit and Fundraiser.UI.Audit.Attach then
+    Fundraiser.UI.Audit:Attach(f)
+  end
 
   f:SetScript("OnShow", function()
     if not Window.userMoved then
@@ -457,8 +460,9 @@ end
 local NAV_ITEMS = {
   { page = "status", key = "NAV_STATUS", needs = "officer", tip = "TIP_NAV_STATUS" },
   { page = "ledger", key = "NAV_LEDGER", needs = "ledger", tip = "TIP_NAV_LEDGER" },
-  -- Actions pinned to the menu bottom (not pages): Add donation (opens the form), Set MOTD, Settings.
-  { page = "donation", key = "NAV_DONATION", needs = "donation", action = "donation", tip = "TIP_NAV_DONATION" },
+  { page = "audit", key = "NAV_AUDIT", needs = "audit", tip = "TIP_NAV_AUDIT" },
+  { page = "advanced", key = "NAV_ADVANCED", needs = "donation", tip = "TIP_NAV_ADVANCED" },
+  -- Actions pinned to the menu bottom (not pages): Set MOTD, Settings.
   { page = "motd", key = "BTN_SET_MOTD", needs = "motd", action = "motd", tip = "TIP_SET_MOTD" },
   { page = "settings", key = "NAV_SETTINGS", needs = "officer", action = "settings", tip = "TIP_NAV_SETTINGS" },
 }
@@ -503,10 +507,6 @@ function Window:BuildShell(f)
       height = 26,
     })
     b:SetScript("OnClick", function()
-      if item.action == "donation" then
-        Window:ShowPage("donation")
-        return
-      end
       if item.action == "motd" then
         Fundraiser.UI.Ledger:ConfirmSetMotd()
         return
@@ -611,6 +611,7 @@ function Window:Access()
     ledger = ledger,
     donation = Fundraiser.UI.Ledger:CanAddDonation() and true or false,
     motd = ledger and Fundraiser.UI.Ledger:CanSetMotd() and true or false,
+    audit = isOfficer() and Fundraiser.Config.AUDIT == true,
   }
 end
 
@@ -677,7 +678,7 @@ function Window:UpdateHeaderButtons()
     return
   end
   local officer = isOfficer()
-  local onForm = self.view == "create" or self.view == "donation"
+  local onForm = self.view == "create" or self.view == "donation" or self.view == "advanced"
   local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
   local hasEvent = Store and Store:GetEvent() ~= nil
   setShown(f.refreshBtn, not onForm and (officer or canSeeLedger()))
@@ -692,6 +693,8 @@ end
 function Window:RefreshCurrent()
   if self.view == "ledger" then
     Fundraiser.UI.Ledger:Refresh()
+  elseif self.view == "audit" then
+    Fundraiser.UI.Audit:Refresh()
   else
     self:Refresh()
   end
@@ -707,6 +710,13 @@ local function showOnly(f, which)
   if Ledger and Ledger.donationFrame then
     setShown(Ledger.donationFrame, which == "donation")
   end
+  if Ledger and Ledger.advancedFrame then
+    setShown(Ledger.advancedFrame, which == "advanced")
+  end
+  local Audit = Fundraiser.UI.Audit
+  if Audit and Audit.frame then
+    setShown(Audit.frame, which == "audit")
+  end
 end
 
 -- Open a page by name; officers get status/create, ledger viewers get the ledger.
@@ -718,6 +728,10 @@ function Window:ShowPage(page)
     self:ShowLedger()
   elseif shown == "create" then
     self:ShowCreate()
+  elseif shown == "audit" then
+    self:ShowAudit()
+  elseif shown == "advanced" then
+    self:ShowAdvanced()
   elseif shown == "status" then
     self:ShowStatus()
   else
@@ -744,13 +758,34 @@ function Window:ShowLedger()
   Ledger:Refresh()
 end
 
+function Window:ShowAdvanced()
+  local f = self:Ensure()
+  self.view = "advanced"
+  showOnly(f, "advanced")
+  f.pageTitle:SetText(Fundraiser:T("NAV_ADVANCED"))
+  self:UpdateNav()
+end
+
+function Window:ShowAudit()
+  local f = self:Ensure()
+  self.view = "audit"
+  showOnly(f, "audit")
+  f.pageTitle:SetText(Fundraiser:T("NAV_AUDIT"))
+  self:UpdateNav()
+  Fundraiser.UI.Audit:Refresh()
+end
+
 -- Manual donation form (officers).
-function Window:ShowDonation()
+-- With `row`, the same form edits that ledger row.
+function Window:ShowDonation(row)
   local f = self:Ensure()
   self.view = "donation"
   showOnly(f, "donation")
-  f.pageTitle:SetText(Fundraiser:T("NAV_DONATION"))
+  f.pageTitle:SetText(Fundraiser:T(row and "NAV_EDIT" or "NAV_DONATION"))
   Fundraiser.UI.Ledger:ResetDonationForm()
+  if row then
+    Fundraiser.UI.Ledger:LoadEditForm(row)
+  end
   self:UpdateNav()
 end
 

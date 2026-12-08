@@ -29,6 +29,14 @@ Fundraiser.Config = {
   -- Admin window: end active campaign (archive + guild wipe) without publishing a new event.
   END_EVENT = true,
   LEDGER = true,
+  -- On login, keep asking the guild for the campaign + ledger (HELLO/DIGEST retries) even when a
+  -- campaign is already known, so a stale local ledger converges.
+  LOGIN_RESYNC = true,
+  -- Local audit log of everything except ledger rows (events, resets, settings, sync, MOTD).
+  AUDIT = true,
+  AUDIT_MAX = 500,
+  -- Officer edit/delete of individual ledger rows (needs LEDGER).
+  LEDGER_CRUD = true,
   -- Record the player's own guild bank gold deposits in the ledger (needs LEDGER). Recording is
   -- never suppressed by "Only backup". The bank API names are unverified on Forever.
   GUILDBANK = true,
@@ -44,7 +52,7 @@ Fundraiser.Config = {
   DEBUG = true,
 
   ADDON_NAME = "Fundraiser",
-  VERSION = "1.1.0",
+  VERSION = "1.2.0",
   SLASH_COMMAND = "/fundraiser",
 
   -- Addon message prefix (max 16 characters on Classic-era clients).

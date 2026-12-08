@@ -32,9 +32,15 @@ The ledger page (`UI/Ledger.lua`) only reads the local store and `FundraiserDB.a
 | (epoch) | `HELLO` / `DIGEST` / `LEDGER` include `resetEpoch` (default 0 for older clients) |
 | (backup) | `HELLO` may carry a trailing `1` when the sender chose **Only backup**; absent = not backup-only (older clients) |
 
+## Login resync
+
+With `Config.LOGIN_RESYNC` a client sends `HELLO` + `DIGEST` on login and again after 15 s and 45 s, even when it already has a campaign. Peers holding rows answer a same-epoch `HELLO` with a ledger snapshot, at most one per 10 s each, so a burst of logins cannot flood the channel. Without the flag the retries only run while there is no campaign.
+
 ## Ledger merge
 
 Replicas merge by **entry id** (union). Same id → newer `at` wins (then higher copper). Stale logins do not wipe peers; they rebase/merge like combining commits.
+
+**Edit and delete** use the same rule, no new message: an edit re-sends the row with the same id and an `at` at least 1 s newer than the old one; a delete sends a tombstone (copper 0, detail `[removed]`). Receivers accept a tombstone only from an officer. The audit log is local and is never sent.
 
 ## Guild bank rows
 
