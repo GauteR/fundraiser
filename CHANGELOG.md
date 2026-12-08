@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Login resync** (`Config.LOGIN_RESYNC`): after login the client keeps asking the guild for the campaign and ledger (HELLO + DIGEST at once and again after 15 s and 45 s), also when a campaign is already known. Before, the retries only ran while there was no campaign. A client now pushes at most one ledger snapshot per 10 s in answer to peer HELLOs.
+- **Audit log** (`Config.AUDIT`, `AUDIT_MAX`): a local record on this character of campaign changes, archived campaigns, resets, settings changes, force sync, login resync, ledger snapshots sent and received from peers (one line per burst), MOTD changes, and one summary line per guild bank money-log import or duplicate cleanup, with who and when. Adding a ledger row is not logged (the ledger shows it), but **editing and deleting** a row is, with the row before and after (also when another officer's change arrives). Officers read it on the new **Audit log** page; the log survives a reset and holds the newest 500 entries.
+- **Edit and delete ledger rows** (`Config.LEDGER_CRUD`): officers click a row on the Ledger page, then **Edit** (the donation form, pre-filled) or **Delete** (confirmation). Both are shared with the guild through the normal merge, so the newest change wins.
+- **Reconcile** on the new **Advanced** page (officers, guild bank open): a read-only comparison of the ledger with the guild bank money log and the bank balance, to show where a difference comes from. It also lists in chat the ledger rows the log does not show and the log deposits the ledger does not have. The money-log import and duplicate removal moved to the same page, and **Add** is now in the Ledger top bar.
+
+### Fixed
+- **Import money log** no longer adds a second row for a deposit an officer already entered by hand: a `manual` row for the same donor and amount counts as already known (within 3 days of the deposit, since a manual row is stamped when it is entered).
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

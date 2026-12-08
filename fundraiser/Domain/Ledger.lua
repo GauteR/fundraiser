@@ -89,6 +89,8 @@ Ledger.IsPreciseTime = isPrecise
 --   preciseTolerance seconds; rows with a precise time (the donor's own) only match this closely
 --   claimed          set of row indexes already matched to another deposit
 --   eventId          only rows of this event
+--   matchManual      also match `manual` rows (an officer's hand-entered copy of the deposit)
+--   manualOnly       match `manual` rows only
 function Ledger.FindGuildBankMatch(entries, donor, copper, at, opts)
   local Roles = Fundraiser.Domain.Roles
   local name = Roles and Roles.NormalizeName(donor)
@@ -101,7 +103,8 @@ function Ledger.FindGuildBankMatch(entries, donor, copper, at, opts)
   local tolerance = tonumber(opts.tolerance) or Ledger.GUILDBANK_TOLERANCE
   local best, bestDist
   for i, row in ipairs(entries) do
-    if row.kind == "guildbank"
+    if ((row.kind == "guildbank" and not opts.manualOnly)
+      or (row.kind == "manual" and (opts.matchManual or opts.manualOnly)))
       and not Ledger.IsTombstone(row)
       and not (opts.claimed and opts.claimed[i])
       and (not opts.eventId or row.eventId == opts.eventId)
@@ -119,6 +122,30 @@ function Ledger.FindGuildBankMatch(entries, donor, copper, at, opts)
     end
   end
   return best
+end
+
+-- A manual row is stamped when the officer typed it in, often a day or two after the deposit, so it
+-- matches a log deposit over a wider window than a bank row does.
+Ledger.MANUAL_TOLERANCE = 3 * 86400
+
+-- Index of the row that already stands for a money log deposit, or nil: first the closest bank row
+-- (donor + amount within GUILDBANK_TOLERANCE), then a hand-entered manual row (within
+-- MANUAL_TOLERANCE). opts: claimed (set of row indexes already matched), eventId.
+function Ledger.MatchDeposit(entries, deposit, opts)
+  opts = opts or {}
+  local idx = Ledger.FindGuildBankMatch(entries, deposit.name, deposit.copper, deposit.at, {
+    claimed = opts.claimed,
+    eventId = opts.eventId,
+  })
+  if idx then
+    return idx
+  end
+  return Ledger.FindGuildBankMatch(entries, deposit.name, deposit.copper, deposit.at, {
+    claimed = opts.claimed,
+    eventId = opts.eventId,
+    manualOnly = true,
+    tolerance = Ledger.MANUAL_TOLERANCE,
+  })
 end
 
 -- Id for a new guildbank row: the bucketed id, with a counter when that id is already taken (two
@@ -159,6 +186,65 @@ local function tombstone(row, now)
   row.at = math.max(tonumber(now) or 0, (tonumber(row.at) or 0) + 1)
   row.copper = 0
   row.detail = Ledger.TOMBSTONE_DETAIL
+end
+
+local function findIndex(entries, id)
+  for i, row in ipairs(entries or {}) do
+    if row.id == id then
+      return i
+    end
+  end
+  return nil
+end
+
+-- Edit one live row by id. Keeps id, kind and eventId; `at` is bumped past the old value so the
+-- edit wins the id-union merge on every peer even when made in the same second as the original.
+-- fields: name, copper (> 0), detail; omitted fields keep their value. Only manual rows can be
+-- edited: an edit moves `at`, and a guildbank row's `at` is the deposit time that the money log
+-- import and Reconcile match on (delete a bank row instead). Legacy rows and tombstones cannot.
+-- Pure: returns { entries = new list, entry = edited row } | nil, reason.
+function Ledger.EditEntry(entries, id, fields, now)
+  local i = findIndex(entries, id)
+  if not i then
+    return nil, "not_found"
+  end
+  local row = entries[i]
+  if Ledger.IsTombstone(row) then
+    return nil, "not_found"
+  end
+  if row.kind ~= "manual" then
+    return nil, "not_editable"
+  end
+  fields = fields or {}
+  local name = fields.name ~= nil and trim(fields.name) or row.name
+  if name == "" then
+    return nil, "bad_name"
+  end
+  local copper = fields.copper ~= nil and math.floor(tonumber(fields.copper) or 0) or row.copper
+  if copper <= 0 then
+    return nil, "bad_copper"
+  end
+  local detail = fields.detail ~= nil and trim(fields.detail) or row.detail
+  if detail == Ledger.TOMBSTONE_DETAIL then
+    return nil, "bad_detail"
+  end
+  local out = copyRows(entries)
+  local edited = out[i]
+  edited.name, edited.copper, edited.detail = name, copper, detail
+  edited.at = math.max(tonumber(now) or 0, (tonumber(row.at) or 0) + 1)
+  return { entries = out, entry = edited }
+end
+
+-- Remove one live row by id: it becomes a tombstone (see tombstone()) that peers merge in.
+-- Pure: returns { entries = new list, entry = the tombstone } | nil, reason.
+function Ledger.RemoveEntry(entries, id, now)
+  local i = findIndex(entries, id)
+  if not i or Ledger.IsTombstone(entries[i]) then
+    return nil, "not_found"
+  end
+  local out = copyRows(entries)
+  tombstone(out[i], now)
+  return { entries = out, entry = out[i] }
 end
 
 -- Make the ledger agree with the officer's current money log (the truth) for the log's window:

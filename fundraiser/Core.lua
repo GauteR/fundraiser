@@ -198,6 +198,7 @@ function Fundraiser:ForceSyncCampaign()
     end,
   }, { rankIndex = Roster:GetPlayerRankIndex(), now = now })
   if event then
+    Fundraiser.Adapters.Audit.Log("FORCE_SYNC", "event=" .. tostring(event.id))
     Print(self:T("CHAT_FORCE_SYNC_SENT"))
   elseif err == "not_admin" then
     Print(self:T("CHAT_NOT_ADMIN"))

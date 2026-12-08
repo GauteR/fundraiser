@@ -1,12 +1,12 @@
 -- Domain: which shell pages and menu entries a player may use.
--- access = { officer, ledger, donation, motd } (booleans from Core/Ledger gates).
+-- access = { officer, ledger, donation, motd, audit } (booleans from Core/Ledger gates).
 Fundraiser = Fundraiser or {}
 Fundraiser.Domain = Fundraiser.Domain or {}
 
 local ShellPages = {}
 Fundraiser.Domain.ShellPages = ShellPages
 
-local NEEDS = { officer = true, ledger = true, donation = true, motd = true }
+local NEEDS = { officer = true, ledger = true, donation = true, motd = true, audit = true }
 
 -- Menu entry visibility: `needs` is the NAV_ITEMS requirement.
 function ShellPages.Allowed(needs, access)
@@ -25,9 +25,15 @@ function ShellPages.Resolve(page, access)
     end
     return nil
   end
-  if page == "donation" then
+  if page == "audit" then
+    if access.audit then
+      return "audit"
+    end
+    return access.officer and "status" or ledgerOrNil()
+  end
+  if page == "donation" or page == "advanced" then
     if access.donation then
-      return "donation"
+      return page
     end
     return ledgerOrNil()
   end
