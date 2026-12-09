@@ -1,0 +1,15 @@
+---
+description: Every addon repo carries a LICENSE with copyright GauteR (MIT; All rights reserved for PvP Brackets)
+alwaysApply: true
+---
+
+# Addon license
+
+Every nested addon repo under `addons/<repo>/` has a `LICENSE` file at its root, copyright holder **GauteR**, with the year of first publication (e.g. `Copyright (c) 2026 GauteR`).
+
+- Default: standard MIT text. Keep a custom "personal use" license out of the README.
+- Exception (owner decision 2026-12-02): the PvP Brackets repos (`bracket-*`) are **All rights reserved**. The text lives in `bracket-core/templates/common/LICENSE`; set the same license in their CurseForge projects.
+- File name `LICENSE`, no `.md`.
+- README ends with `## License` pointing at the file, e.g. `[MIT](LICENSE) © 2026 GauteR`.
+- `.pkgmeta` `ignore` leaves `LICENSE` out, so it ships in the zip.
+- Scaffolding a new addon creates `LICENSE` and the README license section together with `README.md` and `docs/CURSEFORGE.md`.
