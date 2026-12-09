@@ -119,6 +119,7 @@ The guild bank API names are unverified on Forever; see [`MEMORIES.md`](../MEMOR
 | Doc | Topic |
 | --- | --- |
 | [`docs/SYNC.md`](docs/SYNC.md) | Thin sync, ledger merge, trust model |
+| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Addon terms: domain, modules, flags, protocol |
 | [`docs/CURSEFORGE.md`](docs/CURSEFORGE.md) | Store description |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Packager / GitHub Release |
 
