@@ -19,9 +19,9 @@ local TITLE_BAR_H = 26
 local LOGO_TEXTURE = "Interface\\AddOns\\fundraiser\\Media\\logo"
 local LOGO_SIZE = 44
 local SHELL_W = NAV_W + FRAME_WIDTH
--- Tall enough for event + progress/ledger + chart + Settings row above the inset edge.
 -- Event card: name, detail, goal note and the donor title row.
 local EVENT_CARD_H = 100
+-- Tall enough for event + progress/ledger + chart + Settings row above the inset edge.
 local FRAME_HEIGHT_STATUS = 512
 -- One fixed shell height for every page (the Home page with goal widgets is the tallest).
 local SHELL_H = FRAME_HEIGHT_STATUS + HEADER_H
