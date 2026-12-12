@@ -638,6 +638,36 @@ function UC.MergeRemoteLedger(deps, remoteEntries, senderName, senderRankIndex)
   return merged, changed
 end
 
+-- Does the stored campaign belong to the guild this character is in? SavedVariables are account-wide,
+-- so an alt in another guild (or none) must not show, send or accept the main character's campaign.
+-- Returns "ok" | "no_guild" | "unknown" (guild name not loaded yet) | "mismatch".
+-- Without a stored event there is nothing to protect ("ok"); events stored before the guild was
+-- recorded are bound to the first guild that loads them.
+function UC.GuildScope(deps)
+  local event = deps.getEvent and deps.getEvent() or nil
+  if not event then
+    return "ok"
+  end
+  if deps.requireGuildMatch and deps.requireGuildMatch() == false then
+    return "ok"
+  end
+  if deps.isInGuild and not deps.isInGuild() then
+    return "no_guild"
+  end
+  local live = deps.getGuildName and deps.getGuildName() or nil
+  if not live then
+    return "unknown"
+  end
+  local stored = deps.getEventGuild and deps.getEventGuild() or nil
+  if stored and stored ~= live then
+    return "mismatch"
+  end
+  if not stored and deps.setEventGuild then
+    deps.setEventGuild(live)
+  end
+  return "ok"
+end
+
 function UC.ShouldShowReminder(deps, now)
   local Reminder = Domain().Reminder
   local event = deps.getEvent and deps.getEvent() or nil
@@ -647,24 +677,8 @@ function UC.ShouldShowReminder(deps, now)
   if deps.isBackupOnly and deps.isBackupOnly() then
     return false, event
   end
-  -- SavedVariables are account-wide: a guildless alt, or one in another guild, must not get the
-  -- main character's guild campaign. Events stored before the guild was recorded show for any guild.
-  local requireMatch = not (deps.requireGuildMatch and deps.requireGuildMatch() == false)
-  if event and requireMatch and deps.isInGuild then
-    if not deps.isInGuild() then
-      return false, event
-    end
-    local live = deps.getGuildName and deps.getGuildName() or nil
-    local stored = deps.getEventGuild and deps.getEventGuild() or nil
-    if not live then
-      return false, event -- guild data not loaded yet; the caller retries
-    end
-    if stored and stored ~= live then
-      return false, event
-    end
-    if not stored and deps.setEventGuild then
-      deps.setEventGuild(live)
-    end
+  if event and UC.GuildScope(deps) ~= "ok" then
+    return false, event
   end
   local donorTotal = 0
   if event and deps.getContributions then

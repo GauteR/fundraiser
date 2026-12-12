@@ -57,6 +57,8 @@ Fundraiser.Config = {
 
   -- Addon message prefix (max 16 characters on Classic-era clients).
   COMM_PREFIX = "Fundraiser",
+  -- Sync only with the guild the stored campaign belongs to (SavedVariables are account-wide).
+  SYNC_REQUIRE_GUILD_MATCH = true,
   PROTOCOL = "1",
 
   -- Base reminder interval in seconds. Fixed: the popup gets rarer with the donor's share of

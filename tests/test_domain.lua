@@ -155,6 +155,13 @@ do
       getPlayerName = function()
         return "Grunt"
       end,
+      -- Same guild as the event (the guild gate has its own tests).
+      isInGuild = function()
+        return true
+      end,
+      getGuildName = function()
+        return "Guild"
+      end,
       isBackupOnly = function()
         return backupOnly
       end,
