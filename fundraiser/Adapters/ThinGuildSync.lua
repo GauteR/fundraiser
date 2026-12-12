@@ -20,11 +20,46 @@ function Sync:IsEnabled()
   return Fundraiser:IsEnabled() and cfg().COMM == true
 end
 
+-- Ports for the guild-scope check (see UseCases.GuildScope).
+function Sync:GuildScopeDeps()
+  local Store = Fundraiser.Adapters.Store
+  local Roster = Fundraiser.Adapters.Roster
+  return {
+    getEvent = function()
+      return Store:GetEvent()
+    end,
+    isInGuild = function()
+      return Roster:IsInGuild()
+    end,
+    getGuildName = function()
+      return Roster:GetGuildName()
+    end,
+    getEventGuild = function()
+      return Store:GetEventGuild()
+    end,
+    setEventGuild = function(name)
+      Store:SetEventGuild(name)
+    end,
+    requireGuildMatch = function()
+      return cfg().SYNC_REQUIRE_GUILD_MATCH ~= false
+    end,
+  }
+end
+
+-- True when this character may exchange the stored campaign with its guild channel.
+function Sync:GuildScopeOk()
+  return Fundraiser.Application.UseCases.GuildScope(self:GuildScopeDeps()) == "ok"
+end
+
 function Sync:Send(payload)
   if not self:IsEnabled() then
     return false
   end
   if not IsInGuild or not IsInGuild() then
+    return false
+  end
+  -- Never put another guild's campaign (event, donor names, amounts) on this guild's channel.
+  if not self:GuildScopeOk() then
     return false
   end
   local prefix = cfg().COMM_PREFIX or "Fundraiser"
@@ -199,6 +234,10 @@ function Sync:OnAddonMessage(prefix, message, channel, sender)
     return
   end
   if channel ~= "GUILD" then
+    return
+  end
+  -- Ignore the guild channel of a guild the stored campaign does not belong to.
+  if not self:GuildScopeOk() then
     return
   end
   local Codec = Fundraiser.Adapters.Codec

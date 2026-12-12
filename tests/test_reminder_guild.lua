@@ -62,5 +62,18 @@ do -- Given the flag turned off, Then any character shows it
   assert_eq((UC.ShouldShowReminder(d, NOW)), true, "flag off: popup")
 end
 
+-- GuildScope is shared by the popup and the guild sync.
+do
+  local scope = function(o) return UC.GuildScope(deps(o)) end
+  assert_eq(scope({ inGuild = true, guild = "Main", stored = "Main" }), "ok", "scope: same guild")
+  assert_eq(scope({ inGuild = false }), "no_guild", "scope: guildless")
+  assert_eq(scope({ inGuild = true }), "unknown", "scope: guild name not loaded")
+  assert_eq(scope({ inGuild = true, guild = "Other", stored = "Main" }), "mismatch", "scope: other guild")
+  local saved = event
+  event = nil
+  assert_eq(scope({ inGuild = false }), "ok", "scope: no stored event, nothing to protect")
+  event = saved
+end
+
 if failed > 0 then os.exit(1) end
 print("test_reminder_guild: ok")
