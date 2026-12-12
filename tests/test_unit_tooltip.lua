@@ -70,6 +70,22 @@ do -- Given no event, Then nothing shows
   assert_eq(UC.TooltipTitleKey(deps(0, false), "Rich", true), nil, "no event: no own title")
 end
 
+-- Scenario: a secret unit (world-cursor tooltip) is skipped before any unit API is called
+do
+  Fundraiser.Domain = Fundraiser.Domain or {}
+  Fundraiser.Adapters = Fundraiser.Adapters or {}
+  Fundraiser.IsEnabled = function() return true end
+  Fundraiser.Config.TOOLTIP_TITLE = true
+  GameTooltip = { GetUnit = function() return "Name", "secret-token" end }
+  issecretvalue = function(v) return v == "secret-token" end
+  local unitApiCalled = false
+  UnitIsPlayer = function() unitApiCalled = true return true end
+  dofile(repo .. "/fundraiser/Adapters/UnitTooltip.lua")
+  local reason = Fundraiser.Adapters.UnitTooltip:Apply(GameTooltip)
+  assert_eq(reason, "secret unit", "secret unit is skipped")
+  assert_eq(unitApiCalled, false, "UnitIsPlayer is not called with a secret")
+end
+
 if failed > 0 then
   io.stderr:write(string.format("%d test(s) failed\n", failed))
   os.exit(1)
