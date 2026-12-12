@@ -40,6 +40,11 @@ local function onUnitTooltip(tooltip)
   if not Fundraiser:IsEnabled() or not tooltip.GetUnit then
     return
   end
+  -- The stored campaign must belong to this character's guild (same gate as the sync).
+  local Sync = Fundraiser.Adapters.ThinGuildSync
+  if Sync and Sync.GuildScopeOk and not Sync:GuildScopeOk() then
+    return
+  end
   local _, unit = tooltip:GetUnit()
   if not unit or not UnitIsPlayer(unit) then
     return
