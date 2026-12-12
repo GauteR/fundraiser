@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Donor titles follow your share of the goal** instead of fixed gold amounts: any donation, 1%, 2.5%, 5%, 10%, 25% and 50% of the goal. The same gold now means the same on a small and a huge campaign. Without a numeric goal only "nothing donated" and "donated" are told apart.
 - Popup redesign: a gold bar shows the raised share of the goal, the background fades out on both edges, and your donor title is shown in large gold type with the amount you donated.
 
 ### Added
