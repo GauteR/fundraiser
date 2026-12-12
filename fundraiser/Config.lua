@@ -62,6 +62,8 @@ Fundraiser.Config = {
   -- Base reminder interval in seconds. Fixed: the popup gets rarer with the donor's share of
   -- the goal (Domain/Reminder.lua), so there is no per-event or per-user interval.
   REMINDER_BASE_INTERVAL = 86400,
+  -- Popup only for characters in the guild the event belongs to (SavedVariables are account-wide).
+  REMINDER_REQUIRE_GUILD_MATCH = true,
   -- Admin UI requires rankIndex <= this (0 = GM). 99 = everyone, so anyone can set the addon up.
   DEFAULT_MIN_ADMIN_RANK = 99,
 

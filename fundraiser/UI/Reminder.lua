@@ -148,7 +148,7 @@ end
 -- info: { donatedCopper, raisedCopper } (optional); raised is the guild total used for the remaining amount.
 function Reminder:ShowForEvent(event, info)
   local f = self:EnsureFrame()
-  local guild = (Fundraiser.Adapters.Roster:GetGuildName()) or "Guild"
+  local guild = Fundraiser.Adapters.Roster:GetGuildName() or Fundraiser:T("REMINDER_GUILD_FALLBACK")
   f.sub:SetText(Fundraiser:T("REMINDER_GUILD_FMT", guild))
   f.title:SetText(event.name or "")
   f.body:SetText(Fundraiser:T("REMINDER_BODY"))

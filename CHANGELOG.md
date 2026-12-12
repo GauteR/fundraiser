@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reconcile** on the new **Advanced** page (officers, guild bank open): a read-only comparison of the ledger with the guild bank money log and the bank balance, to show where a difference comes from. It also lists in chat the ledger rows the log does not show and the log deposits the ledger does not have. The money-log import and duplicate removal moved to the same page, and **Add** is now in the Ledger top bar.
 
 ### Fixed
+- The donation popup no longer shows on a guildless character, or one in another guild, on an account whose main character has a campaign. The guild is recorded locally when the campaign arrives (`Config.REMINDER_REQUIRE_GUILD_MATCH`); campaigns stored before this update are bound to the first guild that loads them. If the guild name has not loaded yet, the popup waits once.
 - **Import money log** no longer adds a second row for a deposit an officer already entered by hand: a `manual` row for the same donor and amount counts as already known (within 3 days of the deposit, since a manual row is stamped when it is entered).
 
 ## [1.1.0] - 2026-12-05
