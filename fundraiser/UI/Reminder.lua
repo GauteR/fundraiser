@@ -1,4 +1,4 @@
--- Donation popup: centered, transparent background, icons, large outlined fonts, fades in and out.
+-- Donation popup: centered translucent dark plate, icons, outlined fonts, fades in and out.
 -- Shown by Adapters/PopupTrigger.lua (login and guild bank open); click dismisses it.
 Fundraiser = Fundraiser or {}
 Fundraiser.UI = Fundraiser.UI or {}
@@ -6,16 +6,16 @@ Fundraiser.UI = Fundraiser.UI or {}
 local Reminder = {}
 Fundraiser.UI.Reminder = Reminder
 
-local WIDTH, HEIGHT = 520, 225
+local WIDTH, HEIGHT = 520, 255
 local OFFSET_Y = 180
 local ICON_SIZE = 52
 local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
 local GOLD = { 1, 0.82, 0 }
-local BAR_WIDTH = 300
--- Background: black, see-through; opacity at the centre and how much of each side fades out.
+local BAR_WIDTH = 340
+local BAR_HEIGHT = 10
+-- Panel: one black, see-through plate with a thin gold frame (no fade: nothing floats outside it).
 local BG_ALPHA = 0.85
-local BG_FADE = 0.22
-local BG_STRIPS = 26
+local EDGE_ALPHA = 0.55
 
 -- Font objects derive from the game's own fonts so non-Latin glyphs keep working.
 local function makeFont(name, template, size, flags)
@@ -38,35 +38,35 @@ local function makeFont(name, template, size, flags)
   return font
 end
 
--- Dark centre fading to transparent on both edges. Built from thin vertical strips of stepped
--- opacity, so it does not depend on the gradient API (unreliable on Forever).
-local function setBackground(f)
-  local w = WIDTH / BG_STRIPS
-  for i = 1, BG_STRIPS do
-    local mid = (i - 0.5) / BG_STRIPS -- 0..1 across the frame
-    local edge = math.min(mid, 1 - mid) -- distance to the nearest side
-    local t = math.min(1, edge / BG_FADE)
-    local alpha = BG_ALPHA * t * t * (3 - 2 * t) -- smoothstep: no hard edge
-    local tex = f:CreateTexture(nil, "BACKGROUND")
-    tex:SetSize(w, HEIGHT)
-    tex:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * w, 0)
-    tex:SetColorTexture(0, 0, 0, alpha)
+local function addLine(f, point, relPoint, vertical)
+  local line = f:CreateTexture(nil, "BORDER")
+  if vertical then
+    line:SetWidth(1)
+    line:SetPoint("TOP" .. point, f, "TOP" .. relPoint)
+    line:SetPoint("BOTTOM" .. point, f, "BOTTOM" .. relPoint)
+  else
+    line:SetHeight(1)
+    line:SetPoint(point .. "LEFT", f, relPoint .. "LEFT")
+    line:SetPoint(point .. "RIGHT", f, relPoint .. "RIGHT")
   end
+  line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], EDGE_ALPHA)
+  return line
 end
 
-local function addLine(f, point, relPoint)
-  local line = f:CreateTexture(nil, "BORDER")
-  line:SetHeight(1)
-  line:SetPoint(point .. "LEFT", f, relPoint .. "LEFT", 40, 0)
-  line:SetPoint(point .. "RIGHT", f, relPoint .. "RIGHT", -40, 0)
-  line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.7)
-  return line
+local function setBackground(f)
+  local plate = f:CreateTexture(nil, "BACKGROUND")
+  plate:SetAllPoints()
+  plate:SetColorTexture(0, 0, 0, BG_ALPHA)
+  addLine(f, "TOP", "TOP")
+  addLine(f, "BOTTOM", "BOTTOM")
+  addLine(f, "LEFT", "LEFT", true)
+  addLine(f, "RIGHT", "RIGHT", true)
 end
 
 local function addIcon(f, texture, side)
   local icon = f:CreateTexture(nil, "ARTWORK")
   icon:SetSize(ICON_SIZE, ICON_SIZE)
-  icon:SetPoint("CENTER", f, side, side == "LEFT" and 52 or -52, 6)
+  icon:SetPoint("TOP" .. side, f, "TOP" .. side, side == "LEFT" and 22 or -22, -24)
   icon:SetTexture(texture)
   icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   return icon
@@ -80,6 +80,7 @@ function Reminder:EnsureFrame()
   local subFont = makeFont("FundraiserPopupSubFont", "GameFontNormalLarge", 14, "OUTLINE")
   local bodyFont = makeFont("FundraiserPopupBodyFont", "GameFontHighlightLarge", 16, "OUTLINE")
   local rankFont = makeFont("FundraiserPopupRankFont", "GameFontNormalLarge", 22, "OUTLINE")
+  local detailFont = makeFont("FundraiserPopupDetailFont", "GameFontHighlight", 13, "OUTLINE")
   local smallFont = makeFont("FundraiserPopupSmallFont", "GameFontDisableSmall", 11, "OUTLINE")
 
   local f = CreateFrame("Frame", "FundraiserReminderFrame", UIParent)
@@ -91,8 +92,6 @@ function Reminder:EnsureFrame()
   f:Hide()
 
   setBackground(f)
-  addLine(f, "TOP", "TOP")
-  addLine(f, "BOTTOM", "BOTTOM")
   addIcon(f, "Interface\\Icons\\INV_Misc_Coin_01", "LEFT")
   addIcon(f, "Interface\\Icons\\INV_Misc_Bag_07", "RIGHT")
 
@@ -111,42 +110,49 @@ function Reminder:EnsureFrame()
 
   f.body = f:CreateFontString(nil, "ARTWORK")
   f.body:SetFontObject(bodyFont)
-  f.body:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -8)
-  f.body:SetPoint("TOPRIGHT", f.title, "BOTTOMRIGHT", 0, -8)
+  f.body:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -10)
+  f.body:SetPoint("TOPRIGHT", f.title, "BOTTOMRIGHT", 0, -10)
   f.body:SetWordWrap(true)
+
+  -- Divider between the message (top) and the personal block (bottom).
+  local divider = f:CreateTexture(nil, "BORDER")
+  divider:SetHeight(1)
+  divider:SetPoint("TOPLEFT", f, "TOPLEFT", 60, -130)
+  divider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -130)
+  divider:SetColorTexture(1, 1, 1, 0.18)
 
   -- Donor title: the rank badge, larger than the body text, in gold.
   f.rank = f:CreateFontString(nil, "ARTWORK")
   f.rank:SetFontObject(rankFont)
   f.rank:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-  f.rank:SetPoint("BOTTOM", f, "BOTTOM", 0, 64)
+  f.rank:SetPoint("TOP", f, "TOP", 0, -142)
 
   f.donated = f:CreateFontString(nil, "ARTWORK")
-  f.donated:SetFontObject(smallFont)
-  f.donated:SetTextColor(0.9, 0.95, 1)
-  f.donated:SetPoint("TOP", f.rank, "BOTTOM", 0, -2)
+  f.donated:SetFontObject(detailFont)
+  f.donated:SetTextColor(0.92, 0.96, 1)
+  f.donated:SetPoint("TOP", f.rank, "BOTTOM", 0, -3)
 
   -- Goal bar: dark track with a gold fill whose width follows the raised share.
   f.barTrack = f:CreateTexture(nil, "ARTWORK")
-  f.barTrack:SetSize(BAR_WIDTH, 8)
-  f.barTrack:SetPoint("BOTTOM", f, "BOTTOM", 0, 34)
-  f.barTrack:SetColorTexture(1, 1, 1, 0.12)
+  f.barTrack:SetSize(BAR_WIDTH, BAR_HEIGHT)
+  f.barTrack:SetPoint("TOP", f.donated, "BOTTOM", 0, -12)
+  f.barTrack:SetColorTexture(1, 1, 1, 0.14)
   f.barFill = f:CreateTexture(nil, "OVERLAY")
-  f.barFill:SetHeight(8)
+  f.barFill:SetHeight(BAR_HEIGHT)
   f.barFill:SetPoint("LEFT", f.barTrack, "LEFT")
   f.barFill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95)
 
   f.progress = f:CreateFontString(nil, "ARTWORK")
-  f.progress:SetFontObject(smallFont)
-  f.progress:SetTextColor(0.9, 0.95, 1)
+  f.progress:SetFontObject(detailFont)
+  f.progress:SetTextColor(0.92, 0.96, 1)
   f.progress:SetJustifyH("CENTER")
-  f.progress:SetPoint("TOP", f.barTrack, "BOTTOM", 0, -5)
+  f.progress:SetPoint("TOP", f.barTrack, "BOTTOM", 0, -6)
 
   f.hint = f:CreateFontString(nil, "ARTWORK")
   f.hint:SetFontObject(smallFont)
-  f.hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 6)
+  f.hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 8)
   f.hint:SetText(Fundraiser:T("REMINDER_DISMISS_HINT"))
-  f.hint:SetTextColor(0.85, 0.85, 0.85)
+  f.hint:SetTextColor(0.75, 0.75, 0.75)
 
   f:SetScript("OnMouseDown", function()
     Reminder:Hide()

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Donor titles follow your share of the goal** instead of fixed gold amounts: any donation, 1%, 2.5%, 5%, 10%, 25% and 50% of the goal. The same gold now means the same on a small and a huge campaign. Without a numeric goal only "nothing donated" and "donated" are told apart.
 - The Status page shows your donor title and the amount you donated under the event info; hover it to see the next title and how much is missing.
-- Popup redesign: a gold bar shows the raised share of the goal, the background fades out on both edges, and your donor title is shown in large gold type with the amount you donated.
+- Popup redesign: a gold bar shows the raised share of the goal, everything sits on one dark, see-through plate with a thin gold frame and clear zones (message, then your donor title, amount and the bar), and your donor title is shown in large gold type with the amount you donated.
 
 ### Added
 - **Donor title in the unit tooltip** (`Config.TOOLTIP_TITLE`): the guild line of a guild member's tooltip reads "Guild - Rank - Title", with the title in gold. Officers (rank up to the admin rank) see everyone's title, other members see their own, because the titles come from ledger rows. `/fundraiser debug tooltip` shows why a tooltip got no title.
