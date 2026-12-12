@@ -30,6 +30,7 @@ Adapters/Roster.lua
 Adapters/ThinGuildSync.lua
 Adapters/GuildBank.lua
 Adapters/PopupTrigger.lua
+Adapters/UnitTooltip.lua
 Adapters/Debug.lua
 Core.lua
 UI/Lib/Theme.lua
