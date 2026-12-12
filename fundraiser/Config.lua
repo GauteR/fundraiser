@@ -54,7 +54,7 @@ Fundraiser.Config = {
   DEBUG = true,
 
   ADDON_NAME = "Fundraiser",
-  VERSION = "1.2.0",
+  VERSION = "1.3.0",
   SLASH_COMMAND = "/fundraiser",
 
   -- Addon message prefix (max 16 characters on Classic-era clients).
