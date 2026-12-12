@@ -200,7 +200,7 @@ function Reminder:ShowForEvent(event, info)
     f.barFill:Hide()
     f.progress:SetText("")
   end
-  local titleKey = Fundraiser.Domain.Titles.KeyFor(donated)
+  local titleKey = Fundraiser.Domain.Titles.KeyFor(donated, goal)
   f.rank:SetText(Fundraiser:T("TITLE_" .. titleKey))
   f.donated:SetText(Fundraiser:T("REMINDER_DONATED_FMT", Fundraiser.FormatCopper(donated)))
   f:SetAlpha(0)
