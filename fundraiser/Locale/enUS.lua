@@ -47,7 +47,6 @@ L.REMINDER_BODY = "Please donate gold to the guild vault. Every coin helps - tha
 L.REMINDER_REMAINING_FMT = "Remaining: %s"
 L.REMINDER_GOAL_REACHED = "Goal reached - thank you!"
 L.REMINDER_DONATED_FMT = "You've donated: %s"
-L.REMINDER_TITLE_FMT = "Your title: %s"
 L.TITLE_WINDOW_SHOPPER = "Couch Cushion Diver"
 L.TITLE_POCKET_CHANGE = "Ramen Connoisseur"
 L.TITLE_COPPER_COLLECTOR = "Fancy Pants"

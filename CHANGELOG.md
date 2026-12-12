@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Popup redesign: a gold bar shows the raised share of the goal, the background fades out on both edges, and your donor title is shown in large gold type with the amount you donated.
+
 ### Added
 - **Login resync** (`Config.LOGIN_RESYNC`): after login the client keeps asking the guild for the campaign and ledger (HELLO + DIGEST at once and again after 15 s and 45 s), also when a campaign is already known. Before, the retries only ran while there was no campaign. A client now pushes at most one ledger snapshot per 10 s in answer to peer HELLOs.
 - **Audit log** (`Config.AUDIT`, `AUDIT_MAX`): a local record on this character of campaign changes, archived campaigns, resets, settings changes, force sync, login resync, ledger snapshots sent and received from peers (one line per burst), MOTD changes, and one summary line per guild bank money-log import or duplicate cleanup, with who and when. Adding a ledger row is not logged (the ledger shows it), but **editing and deleting** a row is, with the row before and after (also when another officer's change arrives). Officers read it on the new **Audit log** page; the log survives a reset and holds the newest 500 entries.

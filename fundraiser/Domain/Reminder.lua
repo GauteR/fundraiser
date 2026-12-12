@@ -63,6 +63,16 @@ function Reminder.Info(rows, donorName, eventId)
 end
 
 -- donorCopper is optional: nil counts as 0 given (the base interval applies).
+-- Share of the goal raised, clamped to 0..1; nil when the event has no numeric goal.
+function Reminder.Progress(raisedCopper, goalCopper)
+  local goal = tonumber(goalCopper) or 0
+  if goal <= 0 then
+    return nil
+  end
+  local ratio = (tonumber(raisedCopper) or 0) / goal
+  return math.max(0, math.min(1, ratio))
+end
+
 function Reminder.ShouldRemind(now, event, state, donorCopper)
   now = tonumber(now) or 0
   if not event then

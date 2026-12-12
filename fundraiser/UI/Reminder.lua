@@ -6,11 +6,12 @@ Fundraiser.UI = Fundraiser.UI or {}
 local Reminder = {}
 Fundraiser.UI.Reminder = Reminder
 
-local WIDTH, HEIGHT = 520, 195
+local WIDTH, HEIGHT = 520, 225
 local OFFSET_Y = 180
 local ICON_SIZE = 52
 local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
 local GOLD = { 1, 0.82, 0 }
+local BAR_WIDTH = 300
 
 -- Font objects derive from the game's own fonts so non-Latin glyphs keep working.
 local function makeFont(name, template, size, flags)
@@ -29,12 +30,20 @@ local function makeFont(name, template, size, flags)
   return font
 end
 
-local function setBackground(tex)
-  tex:SetAllPoints()
-  tex:SetColorTexture(0, 0, 0, 0.35)
-  -- Soft fade towards the edges where the client supports gradients; flat tint otherwise.
-  if tex.SetGradient and CreateColor then
-    pcall(tex.SetGradient, tex, "HORIZONTAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.5))
+-- Dark centre fading to transparent on both edges (two halves). Gradient API is unverified on Forever:
+-- the pcall keeps a flat tint when it is missing.
+local function setBackground(f)
+  for _, side in ipairs({ "LEFT", "RIGHT" }) do
+    local tex = f:CreateTexture(nil, "BACKGROUND")
+    tex:SetPoint("TOP" .. side)
+    tex:SetPoint("BOTTOM" .. side)
+    tex:SetPoint("TOP", f, "TOP")
+    tex:SetPoint("BOTTOM", f, "BOTTOM")
+    tex:SetColorTexture(0, 0, 0, 0.45)
+    if tex.SetGradient and CreateColor then
+      local clear, dark = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.55)
+      pcall(tex.SetGradient, tex, "HORIZONTAL", side == "LEFT" and clear or dark, side == "LEFT" and dark or clear)
+    end
   end
 end
 
@@ -63,6 +72,7 @@ function Reminder:EnsureFrame()
   local titleFont = makeFont("FundraiserPopupTitleFont", "GameFontNormalHuge", 26, "OUTLINE")
   local subFont = makeFont("FundraiserPopupSubFont", "GameFontNormalLarge", 14, "OUTLINE")
   local bodyFont = makeFont("FundraiserPopupBodyFont", "GameFontHighlightLarge", 16, "")
+  local rankFont = makeFont("FundraiserPopupRankFont", "GameFontNormalLarge", 22, "OUTLINE")
   local smallFont = makeFont("FundraiserPopupSmallFont", "GameFontDisableSmall", 11, "")
 
   local f = CreateFrame("Frame", "FundraiserReminderFrame", UIParent)
@@ -73,7 +83,7 @@ function Reminder:EnsureFrame()
   f:SetAlpha(0)
   f:Hide()
 
-  setBackground(f:CreateTexture(nil, "BACKGROUND"))
+  setBackground(f)
   addLine(f, "TOP", "TOP")
   addLine(f, "BOTTOM", "BOTTOM")
   addIcon(f, "Interface\\Icons\\INV_Misc_Coin_01", "LEFT")
@@ -98,12 +108,32 @@ function Reminder:EnsureFrame()
   f.body:SetPoint("TOPRIGHT", f.title, "BOTTOMRIGHT", 0, -8)
   f.body:SetWordWrap(true)
 
+  -- Donor title: the rank badge, larger than the body text, in gold.
+  f.rank = f:CreateFontString(nil, "ARTWORK")
+  f.rank:SetFontObject(rankFont)
+  f.rank:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  f.rank:SetPoint("BOTTOM", f, "BOTTOM", 0, 64)
+
+  f.donated = f:CreateFontString(nil, "ARTWORK")
+  f.donated:SetFontObject(smallFont)
+  f.donated:SetTextColor(0.85, 0.92, 1)
+  f.donated:SetPoint("TOP", f.rank, "BOTTOM", 0, -2)
+
+  -- Goal bar: dark track with a gold fill whose width follows the raised share.
+  f.barTrack = f:CreateTexture(nil, "ARTWORK")
+  f.barTrack:SetSize(BAR_WIDTH, 8)
+  f.barTrack:SetPoint("BOTTOM", f, "BOTTOM", 0, 34)
+  f.barTrack:SetColorTexture(1, 1, 1, 0.12)
+  f.barFill = f:CreateTexture(nil, "OVERLAY")
+  f.barFill:SetHeight(8)
+  f.barFill:SetPoint("LEFT", f.barTrack, "LEFT")
+  f.barFill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95)
+
   f.progress = f:CreateFontString(nil, "ARTWORK")
   f.progress:SetFontObject(smallFont)
   f.progress:SetTextColor(0.85, 0.92, 1)
   f.progress:SetJustifyH("CENTER")
-  f.progress:SetSpacing(3)
-  f.progress:SetPoint("BOTTOM", f, "BOTTOM", 0, 22)
+  f.progress:SetPoint("TOP", f.barTrack, "BOTTOM", 0, -5)
 
   f.hint = f:CreateFontString(nil, "ARTWORK")
   f.hint:SetFontObject(smallFont)
@@ -155,19 +185,24 @@ function Reminder:ShowForEvent(event, info)
   local donated = info and tonumber(info.donatedCopper) or 0
   local goal = tonumber(event.goalCopper) or 0
   local raised = info and tonumber(info.raisedCopper) or 0
-  -- Bottom lines: "Remaining until goal: 100g" (when the event has a goal) and "You've donated: 23g".
-  local lines = {}
-  if goal > 0 then
+  local ratio = Fundraiser.Domain.Reminder.Progress(raised, goal)
+  if ratio then
+    f.barTrack:Show()
+    f.barFill:SetWidth(math.max(0.001, BAR_WIDTH * ratio))
+    f.barFill:SetShown(ratio > 0)
     if raised >= goal then
-      lines[#lines + 1] = Fundraiser:T("REMINDER_GOAL_REACHED")
+      f.progress:SetText(Fundraiser:T("REMINDER_GOAL_REACHED"))
     else
-      lines[#lines + 1] = Fundraiser:T("REMINDER_REMAINING_FMT", Fundraiser.FormatCopper(goal - raised))
+      f.progress:SetText(Fundraiser:T("REMINDER_REMAINING_FMT", Fundraiser.FormatCopper(goal - raised)))
     end
+  else
+    f.barTrack:Hide()
+    f.barFill:Hide()
+    f.progress:SetText("")
   end
-  lines[#lines + 1] = Fundraiser:T("REMINDER_DONATED_FMT", Fundraiser.FormatCopper(donated))
   local titleKey = Fundraiser.Domain.Titles.KeyFor(donated)
-  lines[#lines + 1] = Fundraiser:T("REMINDER_TITLE_FMT", Fundraiser:T("TITLE_" .. titleKey))
-  f.progress:SetText(table.concat(lines, "\n"))
+  f.rank:SetText(Fundraiser:T("TITLE_" .. titleKey))
+  f.donated:SetText(Fundraiser:T("REMINDER_DONATED_FMT", Fundraiser.FormatCopper(donated)))
   f:SetAlpha(0)
   f:Show()
   self.phase, self.t = "in", 0
