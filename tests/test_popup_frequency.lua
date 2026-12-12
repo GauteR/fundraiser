@@ -117,6 +117,15 @@ do
   assert_eq((UC.ShouldShowReminder(deps({}, true), 100)), false, "backup-only: not shown")
 end
 
+-- Scenario: progress towards the goal for the popup bar
+do
+  assert_eq(Reminder.Progress(0, GOAL), 0, "nothing raised")
+  assert_eq(Reminder.Progress(GOAL / 4, GOAL), 0.25, "quarter")
+  assert_eq(Reminder.Progress(GOAL * 2, GOAL), 1, "over goal is clamped")
+  assert_eq(Reminder.Progress(100, 0), nil, "no goal: no bar")
+  assert_eq(Reminder.Progress(nil, GOAL), 0, "nil raised")
+end
+
 if failed > 0 then
   io.stderr:write(string.format("%d test(s) failed\n", failed))
   os.exit(1)
