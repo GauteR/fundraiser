@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **One campaign per guild** (`Config.PER_GUILD_DB`): `FundraiserDB` now keeps event, ledger, donors seen, reminder state, archives and reset epoch under each guild (`guilds["<guild>-<realm>"]`); settings, audit log and minimap position stay account-wide. An alt in another guild has its own campaign, a guildless alt sees none, and **Reset all** only wipes the current guild's campaign. An existing campaign moves to the guild recorded with it, otherwise to the first guild that loads after the update.
-- The main window header shows your donor title and donated amount on every page; hover it to see the next title.
+- **Donor titles follow your share of the goal** instead of fixed gold amounts: any donation, 1%, 2.5%, 5%, 10%, 25% and 50% of the goal. The same gold now means the same on a small and a huge campaign. Without a numeric goal only "nothing donated" and "donated" are told apart.
+- The Status page shows your donor title and the amount you donated under the event info; hover it to see the next title and how much is missing.
 - Popup redesign: a gold bar shows the raised share of the goal, the background fades out on both edges, and your donor title is shown in large gold type with the amount you donated.
 
 ### Added
