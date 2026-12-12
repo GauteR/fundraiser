@@ -20,7 +20,9 @@ local LOGO_TEXTURE = "Interface\\AddOns\\fundraiser\\Media\\logo"
 local LOGO_SIZE = 44
 local SHELL_W = NAV_W + FRAME_WIDTH
 -- Tall enough for event + progress/ledger + chart + Settings row above the inset edge.
-local FRAME_HEIGHT_STATUS = 490
+-- Event card: name, detail, goal note and the donor title row.
+local EVENT_CARD_H = 100
+local FRAME_HEIGHT_STATUS = 512
 -- One fixed shell height for every page (the Home page with goal widgets is the tallest).
 local SHELL_H = FRAME_HEIGHT_STATUS + HEADER_H
 local MARGIN = 16
@@ -213,7 +215,7 @@ function Window:Ensure()
   local halfW = math.floor((CONTENT_WIDTH - CARD_GAP) / 2)
 
   -- Event card (full width).
-  local eventCard = makeCard(status, "FundraiserEventCard", cardW, 78)
+  local eventCard = makeCard(status, "FundraiserEventCard", cardW, EVENT_CARD_H)
   eventCard:SetPoint("TOPLEFT", MARGIN, y)
   eventCard.title:SetText(Fundraiser:T("CARD_EVENT"))
   f.eventNameFs = eventCard:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -228,9 +230,42 @@ function Window:Ensure()
   f.eventNoteFs:SetPoint("TOPLEFT", f.eventDetailFs, "BOTTOMLEFT", 0, -2)
   f.eventNoteFs:SetWidth(cardW - 20)
   f.eventNoteFs:SetJustifyH("LEFT")
+  -- Donor title of the current player: gold, under the event info (it is about this event).
+  f.playerTitle = eventCard:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  f.playerTitle:SetPoint("TOPLEFT", f.eventNoteFs, "BOTTOMLEFT", 0, -6)
+  f.playerTitle:SetWidth(cardW - 20)
+  f.playerTitle:SetJustifyH("LEFT")
+  f.playerTitle:SetTextColor(1, 0.82, 0)
+  f.playerTitleHit = CreateFrame("Frame", nil, eventCard)
+  f.playerTitleHit:SetPoint("TOPLEFT", f.playerTitle, "TOPLEFT", 0, 2)
+  f.playerTitleHit:SetPoint("BOTTOMRIGHT", f.playerTitle, "BOTTOMRIGHT", 0, -2)
+  f.playerTitleHit:EnableMouse(true)
+  f.playerTitleHit:SetScript("OnEnter", function(self)
+    local Store = Fundraiser.Adapters.Store
+    local event = Store:GetEvent()
+    local goal = event and tonumber(event.goalCopper) or 0
+    local nextTier = Fundraiser.Domain.Titles.Next(Window.playerDonated or 0, goal)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(Fundraiser:T("TIP_PLAYER_TITLE_TITLE"), 1, 1, 1)
+    if nextTier then
+      GameTooltip:AddLine(
+        Fundraiser:T(
+          "TIP_PLAYER_TITLE_NEXT_FMT",
+          Fundraiser:T("TITLE_" .. nextTier.key),
+          nextTier.percent,
+          Fundraiser.FormatCopper(nextTier.remainingCopper)
+        ),
+        0.8, 0.8, 0.8, true
+      )
+    else
+      GameTooltip:AddLine(Fundraiser:T("TIP_PLAYER_TITLE_MAX"), 0.8, 0.8, 0.8, true)
+    end
+    GameTooltip:Show()
+  end)
+  f.playerTitleHit:SetScript("OnLeave", hideTooltip)
   -- +/- (new / end event) and refresh live in the top bar; the card body is display-only.
   f.eventCard = eventCard
-  y = y - 78 - CARD_GAP
+  y = y - EVENT_CARD_H - CARD_GAP
 
   -- Row Y for progress/ledger; chart and actions are re-anchored in Refresh.
   f.dashboardMidY = y
@@ -481,36 +516,6 @@ function Window:BuildShell(f)
   f.pageTitle = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   f.pageTitle:SetPoint("TOPLEFT", f.brand, "BOTTOMLEFT", 0, -3)
 
-  -- Donor title: gold, in the header band so every page (and every role) shows it.
-  f.playerTitle = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-  f.playerTitle:SetPoint("TOPLEFT", f.brand, "TOPRIGHT", 24, 0)
-  f.playerTitle:SetTextColor(1, 0.82, 0)
-  f.playerTitleHit = CreateFrame("Frame", nil, f)
-  f.playerTitleHit:SetAllPoints(f.playerTitle)
-  f.playerTitleHit:EnableMouse(true)
-  f.playerTitleHit:SetScript("OnEnter", function(self)
-    local donated = Window.playerDonated or 0
-    local Titles = Fundraiser.Domain.Titles
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(Fundraiser:T("TIP_PLAYER_TITLE_TITLE"), 1, 1, 1)
-    local nextTier = Titles.Next(donated)
-    if nextTier then
-      GameTooltip:AddLine(
-        Fundraiser:T(
-          "TIP_PLAYER_TITLE_NEXT_FMT",
-          Fundraiser:T("TITLE_" .. nextTier.key),
-          Fundraiser.FormatCopper(nextTier.gold * 10000),
-          Fundraiser.FormatCopper(nextTier.remainingCopper)
-        ),
-        0.8, 0.8, 0.8, true
-      )
-    else
-      GameTooltip:AddLine(Fundraiser:T("TIP_PLAYER_TITLE_MAX"), 0.8, 0.8, 0.8, true)
-    end
-    GameTooltip:Show()
-  end)
-  f.playerTitleHit:SetScript("OnLeave", hideTooltip)
-
   local function line(horizontal)
     local t = f:CreateTexture(nil, "ARTWORK")
     t:SetColorTexture(1, 1, 1, 0.15)
@@ -701,7 +706,6 @@ local function setShown(frame, shown)
   end
 end
 
--- Top bar buttons: officers get +/-; refresh needs a page that can refresh (not the form).
 -- Donor title of the current player for the active event (hidden without an event).
 function Window:UpdatePlayerTitle()
   local f = self.frame
@@ -721,19 +725,19 @@ function Window:UpdatePlayerTitle()
     event.id
   )
   self.playerDonated = donated
-  local key = Fundraiser.Domain.Titles.KeyFor(donated)
+  local key = Fundraiser.Domain.Titles.KeyFor(donated, tonumber(event.goalCopper) or 0)
   f.playerTitle:SetText(
     Fundraiser:T("WINDOW_PLAYER_TITLE_FMT", Fundraiser:T("TITLE_" .. key), Fundraiser.FormatCopper(donated))
   )
   f.playerTitleHit:Show()
 end
 
+-- Top bar buttons: officers get +/-; refresh needs a page that can refresh (not the form).
 function Window:UpdateHeaderButtons()
   local f = self.frame
   if not f or not f.refreshBtn then
     return
   end
-  self:UpdatePlayerTitle()
   local officer = isOfficer()
   local onForm = self.view == "create" or self.view == "donation" or self.view == "advanced"
   local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
@@ -1163,6 +1167,7 @@ function Window:Refresh()
     f.eventDetailFs:SetText(Fundraiser:T("STATUS_NO_EVENT"))
     f.eventNoteFs:SetText("")
   end
+  self:UpdatePlayerTitle()
   self:UpdateHeaderButtons()
 
   local rows, total = {}, 0
