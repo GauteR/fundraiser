@@ -192,6 +192,17 @@ function Debug:DismissReminder()
   Print(Fundraiser:T("CHAT_DEBUG_DISMISS"))
 end
 
+function Debug:ShowTooltipReport()
+  local T = Fundraiser.Adapters.UnitTooltip
+  if not T or not T.Report then
+    Print("UnitTooltip adapter missing")
+    return
+  end
+  for _, line in ipairs(T:Report()) do
+    Print(line)
+  end
+end
+
 function Debug:PrintPresence()
   local Store = Fundraiser.Adapters.Store
   local presence = Store:GetPresence() or {}
@@ -279,6 +290,8 @@ function Debug:Handle(msg)
     self:FakeDigest()
   elseif cmd == "reminder" then
     self:ShowReminder()
+  elseif cmd == "tooltip" then
+    self:ShowTooltipReport()
   elseif cmd == "dismiss" then
     self:DismissReminder()
   elseif cmd == "presence" then

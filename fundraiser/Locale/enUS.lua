@@ -39,7 +39,7 @@ L.CHAT_DEBUG_PRESENCE = "Presence entries: %s"
 L.CHAT_DEBUG_PRESENCE_EMPTY = "Presence table is empty."
 L.CHAT_DEBUG_UNKNOWN = "Unknown debug command: %s"
 L.CHAT_DEBUG_HELP =
-  "debug: help | seed | hello [Name] [guid] | event [rank] | ledger [Name] [copper] [detail] | digest | reminder | dismiss | presence | asrank <n|clear> | member | officer | access"
+  "debug: help | seed | hello [Name] [guid] | event [rank] | ledger [Name] [copper] [detail] | digest | reminder | tooltip | dismiss | presence | asrank <n|clear> | member | officer | access"
 
 L.REMINDER_GUILD_FMT = "%s fundraiser"
 L.REMINDER_GUILD_FALLBACK = "Guild"

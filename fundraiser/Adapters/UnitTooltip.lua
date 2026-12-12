@@ -33,41 +33,79 @@ local function colorHex(fontString)
   return string.format("%02x%02x%02x", math.floor((r or 1) * 255 + 0.5), math.floor((g or 1) * 255 + 0.5), math.floor((b or 1) * 255 + 0.5))
 end
 
-local function onUnitTooltip(tooltip)
-  if tooltip ~= GameTooltip or not (Fundraiser.Config and Fundraiser.Config.TOOLTIP_TITLE) then
-    return
+-- Text of the first lines, for `/fundraiser debug tooltip`.
+local function snapshotLines()
+  local out = {}
+  for i = 1, MAX_SCAN_LINE do
+    local line = _G["GameTooltipTextLeft" .. i]
+    out[#out + 1] = line and tostring(line:GetText()) or "nil"
   end
-  if not Fundraiser:IsEnabled() or not tooltip.GetUnit then
-    return
+  return out
+end
+
+-- Adds the title to the tooltip. Returns a short reason ("ok" or why it was skipped); it is also
+-- kept for the debug command. Safe to run twice for one tooltip (both hooks may fire).
+function UnitTooltip:Apply(tooltip)
+  local Titles = Fundraiser.Domain.Titles
+  if tooltip ~= GameTooltip then
+    return "not GameTooltip"
+  end
+  if not (Fundraiser.Config and Fundraiser.Config.TOOLTIP_TITLE) then
+    return "TOOLTIP_TITLE off"
+  end
+  if not Fundraiser:IsEnabled() then
+    return "addon disabled"
+  end
+  if not tooltip.GetUnit then
+    return "tooltip has no GetUnit"
+  end
+  local _, unit = tooltip:GetUnit()
+  if not unit then
+    return "no unit"
+  end
+  if not UnitIsPlayer(unit) then
+    return "not a player"
+  end
+  local guild, rank = GetGuildInfo(unit)
+  if not guild then
+    return "unit has no guild"
+  end
+  if guild ~= (GetGuildInfo("player")) then
+    return "other guild: " .. tostring(guild)
   end
   -- The stored campaign must belong to this character's guild (same gate as the sync).
   local Sync = Fundraiser.Adapters.ThinGuildSync
   if Sync and Sync.GuildScopeOk and not Sync:GuildScopeOk() then
-    return
-  end
-  local _, unit = tooltip:GetUnit()
-  if not unit or not UnitIsPlayer(unit) then
-    return
-  end
-  local guild, rank = GetGuildInfo(unit)
-  -- Only members of our own guild: the campaign (and its ledger) is this guild's.
-  if not guild or guild ~= (GetGuildInfo("player")) then
-    return
+    return "guild scope not ok"
   end
   local name = GetUnitName(unit, true) or UnitName(unit)
-  local key = Fundraiser.Application.UseCases.TooltipTitleKey(tooltipDeps(), name, UnitIsUnit(unit, "player"))
+  local isSelf = UnitIsUnit(unit, "player")
+  local key = Fundraiser.Application.UseCases.TooltipTitleKey(tooltipDeps(), name, isSelf)
   if not key then
-    return
+    return isSelf and "no event" or "no event, or not allowed to see others' titles"
   end
   -- The guild line sits right under the name; find it instead of assuming the line number.
   for i = 2, MAX_SCAN_LINE do
     local line = _G["GameTooltipTextLeft" .. i]
     local text = line and line:GetText()
     if text and text:find(guild, 1, true) then
-      line:SetText(Fundraiser.Domain.Titles.GuildLine(guild, rank, Fundraiser:T("TITLE_" .. key), colorHex(line)))
+      if text:find(Titles.GOLD_HEX, 1, true) then
+        return "ok (already applied)"
+      end
+      line:SetText(Titles.GuildLine(guild, rank, Fundraiser:T("TITLE_" .. key), colorHex(line)))
       tooltip:Show() -- recompute the tooltip width
-      return
+      return "ok"
     end
+  end
+  return "guild line not found in lines 2-" .. MAX_SCAN_LINE
+end
+
+local function onUnitTooltip(source)
+  return function(tooltip)
+    local reason = UnitTooltip:Apply(tooltip)
+    UnitTooltip.calls = (UnitTooltip.calls or 0) + 1
+    UnitTooltip.lastSource, UnitTooltip.lastReason = source, reason
+    UnitTooltip.lastLines = snapshotLines()
   end
 end
 
@@ -75,13 +113,32 @@ function UnitTooltip:Initialize()
   if self.initialized or not (Fundraiser.Config and Fundraiser.Config.TOOLTIP_TITLE) then
     return
   end
-  -- Modern clients use the tooltip data processor; Classic-style ones the OnTooltipSetUnit script.
+  self.hooks = {}
+  -- Install every hook the client offers; Apply is idempotent, so a double fire is harmless.
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, onUnitTooltip)
-  elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", onUnitTooltip)
-  else
-    return
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, onUnitTooltip("data"))
+    self.hooks[#self.hooks + 1] = "TooltipDataProcessor"
   end
-  self.initialized = true
+  if GameTooltip and GameTooltip.HookScript and GameTooltip:HasScript("OnTooltipSetUnit") then
+    GameTooltip:HookScript("OnTooltipSetUnit", onUnitTooltip("script"))
+    self.hooks[#self.hooks + 1] = "OnTooltipSetUnit"
+  end
+  self.initialized = #self.hooks > 0
+end
+
+-- Lines for `/fundraiser debug tooltip`.
+function UnitTooltip:Report()
+  local Store = Fundraiser.Adapters.Store
+  local Sync = Fundraiser.Adapters.ThinGuildSync
+  local lines = {}
+  lines[#lines + 1] = "hooks: " .. (self.hooks and #self.hooks > 0 and table.concat(self.hooks, ", ") or "none installed")
+  lines[#lines + 1] = "TOOLTIP_TITLE: " .. tostring(Fundraiser.Config and Fundraiser.Config.TOOLTIP_TITLE)
+  lines[#lines + 1] = "event: " .. tostring(Store:GetEvent() and Store:GetEvent().id or nil)
+    .. ", guild scope ok: " .. tostring(Sync and Sync.GuildScopeOk and Sync:GuildScopeOk())
+  lines[#lines + 1] = string.format("hook calls so far: %d (hover a player, then run this again)", self.calls or 0)
+  if self.lastReason then
+    lines[#lines + 1] = string.format("last: via %s -> %s", tostring(self.lastSource), tostring(self.lastReason))
+    lines[#lines + 1] = "tooltip lines 1-" .. MAX_SCAN_LINE .. ": " .. table.concat(self.lastLines or {}, " | ")
+  end
+  return lines
 end
