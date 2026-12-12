@@ -107,7 +107,9 @@ function UnitTooltip:Apply(tooltip)
 end
 
 local function run(source, tooltip)
+  UnitTooltip.applying = true -- our own SetText must not trigger the line hooks again
   local reason = UnitTooltip:Apply(tooltip)
+  UnitTooltip.applying = false
   UnitTooltip.calls = (UnitTooltip.calls or 0) + 1
   UnitTooltip.lastSource, UnitTooltip.lastReason = source, reason
   UnitTooltip.lastLines = snapshotLines()
@@ -116,12 +118,38 @@ end
 local function onUnitTooltip(source)
   return function(tooltip)
     run(source, tooltip)
-    -- Other addons hook the same tooltip and may rewrite the guild line after us (Leatrix Plus
-    -- does). Look again one frame later, when every hook has run; Apply is idempotent.
+    -- Safety net for anything the line hooks below miss: look again one frame later.
+    -- Apply is idempotent, so this does nothing when the title is already there.
     if C_Timer and C_Timer.After then
       C_Timer.After(0, function()
         run(source .. "+1 frame", tooltip)
       end)
+    end
+  end
+end
+
+-- Other addons hook the same tooltip and rewrite the guild line after us (Leatrix Plus does).
+-- Re-adding the title one frame later makes the line flash between the two texts, so hook the
+-- line's SetText instead: whenever anyone sets it, the title is added again at once.
+local function hookGuildLines()
+  if not hooksecurefunc then
+    return
+  end
+  for i = 2, MAX_SCAN_LINE do
+    local line = _G["GameTooltipTextLeft" .. i]
+    if line and line.SetText then
+      hooksecurefunc(line, "SetText", function()
+        if UnitTooltip.applying then
+          return
+        end
+        UnitTooltip.applying = true
+        local ok, reason = pcall(UnitTooltip.Apply, UnitTooltip, GameTooltip)
+        UnitTooltip.applying = false
+        UnitTooltip.lastSource = "line " .. i
+        UnitTooltip.lastReason = ok and reason or ("error: " .. tostring(reason))
+        UnitTooltip.lastLines = snapshotLines()
+      end)
+      UnitTooltip.hooks[#UnitTooltip.hooks + 1] = "SetText line " .. i
     end
   end
 end
@@ -140,6 +168,7 @@ function UnitTooltip:Initialize()
     GameTooltip:HookScript("OnTooltipSetUnit", onUnitTooltip("script"))
     self.hooks[#self.hooks + 1] = "OnTooltipSetUnit"
   end
+  hookGuildLines()
   self.initialized = #self.hooks > 0
 end
 
