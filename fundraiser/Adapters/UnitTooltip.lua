@@ -9,6 +9,12 @@ Fundraiser.Adapters.UnitTooltip = UnitTooltip
 
 local MAX_SCAN_LINE = 4
 
+-- Secret values (e.g. the unit of a world-cursor tooltip) may not be passed to unit APIs or string
+-- functions from addon code; always check before use.
+local function isSecret(value)
+  return issecretvalue ~= nil and issecretvalue(value)
+end
+
 local function tooltipDeps()
   local Store = Fundraiser.Adapters.Store
   local Roster = Fundraiser.Adapters.Roster
@@ -38,7 +44,8 @@ local function snapshotLines()
   local out = {}
   for i = 1, MAX_SCAN_LINE do
     local line = _G["GameTooltipTextLeft" .. i]
-    out[#out + 1] = line and tostring(line:GetText()) or "nil"
+    local text = line and line:GetText()
+    out[#out + 1] = isSecret(text) and "<secret>" or tostring(text)
   end
   return out
 end
@@ -62,6 +69,9 @@ function UnitTooltip:Apply(tooltip)
   local _, unit = tooltip:GetUnit()
   if not unit then
     return "no unit"
+  end
+  if isSecret(unit) then
+    return "secret unit"
   end
   if not UnitIsPlayer(unit) then
     return "not a player"
@@ -88,7 +98,7 @@ function UnitTooltip:Apply(tooltip)
   for i = 2, MAX_SCAN_LINE do
     local line = _G["GameTooltipTextLeft" .. i]
     local text = line and line:GetText()
-    if text and text:find(guild, 1, true) then
+    if text and not isSecret(text) and text:find(guild, 1, true) then
       if text:find(Titles.GOLD_HEX, 1, true) then
         return "ok (already applied)"
       end
@@ -108,8 +118,11 @@ end
 
 local function run(source, tooltip)
   UnitTooltip.applying = true -- our own SetText must not trigger the line hooks again
-  local reason = UnitTooltip:Apply(tooltip)
+  local ok, reason = pcall(UnitTooltip.Apply, UnitTooltip, tooltip)
   UnitTooltip.applying = false
+  if not ok then
+    reason = "error: " .. tostring(reason)
+  end
   UnitTooltip.calls = (UnitTooltip.calls or 0) + 1
   UnitTooltip.lastSource, UnitTooltip.lastReason = source, reason
   UnitTooltip.lastLines = snapshotLines()

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Unit tooltip: no more error spam when hovering world objects or units whose tooltip unit is a secret value; the title is skipped for those.
+
 ### Changed
 - **Donor titles follow your share of the goal** instead of fixed gold amounts: any donation, 1%, 2.5%, 5%, 10%, 25% and 50% of the goal. The same gold now means the same on a small and a huge campaign. Without a numeric goal only "nothing donated" and "donated" are told apart.
 - The Status page shows your donor title and the amount you donated under the event info; hover it to see the next title and how much is missing.
