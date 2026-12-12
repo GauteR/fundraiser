@@ -12,6 +12,8 @@ local ICON_SIZE = 52
 local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
 local GOLD = { 1, 0.82, 0 }
 local BAR_WIDTH = 300
+-- Background: black, see-through, fading out to both edges (alpha at the centre).
+local BG_ALPHA = 0.8
 
 -- Font objects derive from the game's own fonts so non-Latin glyphs keep working.
 local function makeFont(name, template, size, flags)
@@ -39,9 +41,9 @@ local function setBackground(f)
     tex:SetPoint("BOTTOM" .. side)
     tex:SetPoint("TOP", f, "TOP")
     tex:SetPoint("BOTTOM", f, "BOTTOM")
-    tex:SetColorTexture(0, 0, 0, 0.45)
+    tex:SetColorTexture(0, 0, 0, BG_ALPHA)
     if tex.SetGradient and CreateColor then
-      local clear, dark = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.55)
+      local clear, dark = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, BG_ALPHA)
       pcall(tex.SetGradient, tex, "HORIZONTAL", side == "LEFT" and clear or dark, side == "LEFT" and dark or clear)
     end
   end
