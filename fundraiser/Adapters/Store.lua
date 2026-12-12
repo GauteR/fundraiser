@@ -169,10 +169,26 @@ function Store:GetEvent()
   return self.db and self.db.event or nil
 end
 
+-- Guild the stored event belongs to (recorded locally, not on the wire); nil for legacy events.
+function Store:GetEventGuild()
+  return self.db and self.db.eventGuild or nil
+end
+
+function Store:SetEventGuild(name)
+  self.db = self.db or self:Load()
+  self.db.eventGuild = name
+end
+
 function Store:SetEvent(event)
   self.db = self.db or self:Load()
   local before = self.db.event
   self.db.event = event
+  if not event then
+    self.db.eventGuild = nil
+  elseif not before or before.id ~= event.id then
+    local Roster = Fundraiser.Adapters.Roster
+    self.db.eventGuild = Roster and Roster.IsInGuild and Roster:IsInGuild() and Roster:GetGuildName() or nil
+  end
   if event and (not before or before.id ~= event.id or before.revision ~= event.revision) then
     audit("EVENT_SET", string.format("id=%s rev=%s publisher=%s", tostring(event.id), tostring(event.revision), tostring(event.publisher)))
   end

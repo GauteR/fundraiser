@@ -647,6 +647,25 @@ function UC.ShouldShowReminder(deps, now)
   if deps.isBackupOnly and deps.isBackupOnly() then
     return false, event
   end
+  -- SavedVariables are account-wide: a guildless alt, or one in another guild, must not get the
+  -- main character's guild campaign. Events stored before the guild was recorded show for any guild.
+  local requireMatch = not (deps.requireGuildMatch and deps.requireGuildMatch() == false)
+  if event and requireMatch and deps.isInGuild then
+    if not deps.isInGuild() then
+      return false, event
+    end
+    local live = deps.getGuildName and deps.getGuildName() or nil
+    local stored = deps.getEventGuild and deps.getEventGuild() or nil
+    if not live then
+      return false, event -- guild data not loaded yet; the caller retries
+    end
+    if stored and stored ~= live then
+      return false, event
+    end
+    if not stored and deps.setEventGuild then
+      deps.setEventGuild(live)
+    end
+  end
   local donorTotal = 0
   if event and deps.getContributions then
     donorTotal = Reminder.DonorTotal(deps.getContributions(), me, event.id)
