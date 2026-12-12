@@ -70,3 +70,21 @@ function Titles.Next(donatedCopper, goalCopper)
   end
   return nil
 end
+
+-- Guild line of a unit tooltip: "<guild> - <rank> - <title>". The title part is wrapped in the
+-- gold colour escape; `colorHex` ("rrggbb") keeps the original colour of the guild and rank part.
+Titles.GOLD_HEX = "ffd100"
+
+function Titles.GuildLine(guildName, rankName, titleText, colorHex)
+  local base = guildName or ""
+  if rankName and rankName ~= "" then
+    base = base .. " - " .. rankName
+  end
+  if colorHex then
+    base = "|cff" .. colorHex .. base .. "|r"
+  end
+  if not titleText or titleText == "" then
+    return base
+  end
+  return base .. " - |cff" .. Titles.GOLD_HEX .. titleText .. "|r"
+end

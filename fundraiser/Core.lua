@@ -276,6 +276,9 @@ eventFrame:SetScript("OnEvent", function(_, event)
   if Fundraiser.Adapters.PopupTrigger then
     Fundraiser.Adapters.PopupTrigger:Initialize()
   end
+  if Fundraiser.Adapters.UnitTooltip then
+    Fundraiser.Adapters.UnitTooltip:Initialize()
+  end
   if Fundraiser.Options and Fundraiser.Options.Initialize then
     Fundraiser.Options:Initialize()
   end

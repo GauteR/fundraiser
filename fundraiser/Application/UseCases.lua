@@ -668,6 +668,25 @@ function UC.GuildScope(deps)
   return "ok"
 end
 
+-- Donor title key for a guild member's tooltip, or nil when none may be shown. Titles of other
+-- players come from ledger rows, so they follow the ledger rank gate: officers see everyone's,
+-- everyone sees their own.
+function UC.TooltipTitleKey(deps, playerName, isSelf)
+  local event = deps.getEvent and deps.getEvent() or nil
+  if not event then
+    return nil
+  end
+  if not isSelf then
+    local Roles = Domain().Roles
+    local myRank = deps.getPlayerRankIndex and deps.getPlayerRankIndex() or nil
+    if not Roles.CanViewLedger(event, myRank, deps.getPlayerName and deps.getPlayerName() or nil) then
+      return nil
+    end
+  end
+  local donated = Domain().Reminder.DonorTotal(deps.getContributions and deps.getContributions() or {}, playerName, event.id)
+  return Domain().Titles.KeyFor(donated, tonumber(event.goalCopper) or 0)
+end
+
 function UC.ShouldShowReminder(deps, now)
   local Reminder = Domain().Reminder
   local event = deps.getEvent and deps.getEvent() or nil

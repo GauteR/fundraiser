@@ -11,6 +11,8 @@ Fundraiser.Config = {
   FORCE_SYNC = true,
   -- Donation reminder popup.
   REMINDER = true,
+  -- Donor title (gold) in the guild line of guild members' unit tooltips.
+  TOOLTIP_TITLE = true,
   -- "Only backup" Options row: members who keep the addon for backup/sync only (no reminder
   -- popup). The choice is also sent in HELLO so officers see "Only backup".
   -- false hides the row, ignores the saved choice, and stops sending the flag.
