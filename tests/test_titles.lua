@@ -38,6 +38,17 @@ do
   end
 end
 
+-- Scenario: the next tier and the gold still missing
+do
+  local n = Titles.Next(0)
+  assert_eq(n.key, "POCKET_CHANGE", "from zero the next tier is 1g")
+  assert_eq(n.remainingCopper, G, "1g to go")
+  n = Titles.Next(5 * G)
+  assert_eq(n.key, "COPPER_COLLECTOR", "5g: next is 10g tier")
+  assert_eq(n.remainingCopper, 5 * G, "5g to go")
+  assert_eq(Titles.Next(5000 * G), nil, "top tier has no next")
+end
+
 if failed > 0 then
   io.stderr:write(string.format("%d test(s) failed\n", failed))
   os.exit(1)

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The main window header shows your donor title and donated amount on every page; hover it to see the next title.
 - Popup redesign: a gold bar shows the raised share of the goal, the background fades out on both edges, and your donor title is shown in large gold type with the amount you donated.
 
 ### Added

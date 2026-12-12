@@ -1,4 +1,4 @@
--- Domain: silly donor titles. Pure bling: no effect on anything but the popup text.
+-- Domain: silly donor titles. Pure bling (popup and main window header): no gameplay effect.
 Fundraiser = Fundraiser or {}
 Fundraiser.Domain = Fundraiser.Domain or {}
 
@@ -29,4 +29,16 @@ function Titles.KeyFor(copper)
     end
   end
   return key
+end
+
+-- Next tier above the donor's current one: { key, gold, remainingCopper }, or nil at the top tier.
+function Titles.Next(copper)
+  local amount = tonumber(copper) or 0
+  for _, tier in ipairs(Titles.TIERS) do
+    local need = tier.gold * COPPER_PER_GOLD
+    if amount < need then
+      return { key = tier.key, gold = tier.gold, remainingCopper = need - amount }
+    end
+  end
+  return nil
 end

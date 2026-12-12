@@ -481,6 +481,36 @@ function Window:BuildShell(f)
   f.pageTitle = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
   f.pageTitle:SetPoint("TOPLEFT", f.brand, "BOTTOMLEFT", 0, -3)
 
+  -- Donor title: gold, in the header band so every page (and every role) shows it.
+  f.playerTitle = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  f.playerTitle:SetPoint("TOPLEFT", f.brand, "TOPRIGHT", 24, 0)
+  f.playerTitle:SetTextColor(1, 0.82, 0)
+  f.playerTitleHit = CreateFrame("Frame", nil, f)
+  f.playerTitleHit:SetAllPoints(f.playerTitle)
+  f.playerTitleHit:EnableMouse(true)
+  f.playerTitleHit:SetScript("OnEnter", function(self)
+    local donated = Window.playerDonated or 0
+    local Titles = Fundraiser.Domain.Titles
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(Fundraiser:T("TIP_PLAYER_TITLE_TITLE"), 1, 1, 1)
+    local nextTier = Titles.Next(donated)
+    if nextTier then
+      GameTooltip:AddLine(
+        Fundraiser:T(
+          "TIP_PLAYER_TITLE_NEXT_FMT",
+          Fundraiser:T("TITLE_" .. nextTier.key),
+          Fundraiser.FormatCopper(nextTier.gold * 10000),
+          Fundraiser.FormatCopper(nextTier.remainingCopper)
+        ),
+        0.8, 0.8, 0.8, true
+      )
+    else
+      GameTooltip:AddLine(Fundraiser:T("TIP_PLAYER_TITLE_MAX"), 0.8, 0.8, 0.8, true)
+    end
+    GameTooltip:Show()
+  end)
+  f.playerTitleHit:SetScript("OnLeave", hideTooltip)
+
   local function line(horizontal)
     local t = f:CreateTexture(nil, "ARTWORK")
     t:SetColorTexture(1, 1, 1, 0.15)
@@ -672,11 +702,38 @@ local function setShown(frame, shown)
 end
 
 -- Top bar buttons: officers get +/-; refresh needs a page that can refresh (not the form).
+-- Donor title of the current player for the active event (hidden without an event).
+function Window:UpdatePlayerTitle()
+  local f = self.frame
+  if not f or not f.playerTitle then
+    return
+  end
+  local Store = Fundraiser.Adapters.Store
+  local event = Store:GetEvent()
+  if not event then
+    f.playerTitle:SetText("")
+    f.playerTitleHit:Hide()
+    return
+  end
+  local donated = Fundraiser.Domain.Reminder.DonorTotal(
+    Store:GetContributions(),
+    Fundraiser.Adapters.Roster:GetPlayerName(),
+    event.id
+  )
+  self.playerDonated = donated
+  local key = Fundraiser.Domain.Titles.KeyFor(donated)
+  f.playerTitle:SetText(
+    Fundraiser:T("WINDOW_PLAYER_TITLE_FMT", Fundraiser:T("TITLE_" .. key), Fundraiser.FormatCopper(donated))
+  )
+  f.playerTitleHit:Show()
+end
+
 function Window:UpdateHeaderButtons()
   local f = self.frame
   if not f or not f.refreshBtn then
     return
   end
+  self:UpdatePlayerTitle()
   local officer = isOfficer()
   local onForm = self.view == "create" or self.view == "donation" or self.view == "advanced"
   local Store = Fundraiser.Adapters and Fundraiser.Adapters.Store
