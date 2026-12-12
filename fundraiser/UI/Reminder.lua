@@ -12,8 +12,10 @@ local ICON_SIZE = 52
 local FADE_IN, HOLD, FADE_OUT = 0.5, 12, 0.8
 local GOLD = { 1, 0.82, 0 }
 local BAR_WIDTH = 300
--- Background: black, see-through, fading out to both edges (alpha at the centre).
-local BG_ALPHA = 0.8
+-- Background: black, see-through; opacity at the centre and how much of each side fades out.
+local BG_ALPHA = 0.85
+local BG_FADE = 0.22
+local BG_STRIPS = 26
 
 -- Font objects derive from the game's own fonts so non-Latin glyphs keep working.
 local function makeFont(name, template, size, flags)
@@ -23,29 +25,32 @@ local function makeFont(name, template, size, flags)
     local path = source:GetFont()
     if path then
       font:SetFont(path, size, flags)
-      return font
     end
   end
-  if font.CopyFontObject and source then
+  if font.GetFont and not font:GetFont() and font.CopyFontObject and source then
     font:CopyFontObject(source)
+  end
+  -- A soft shadow keeps small text readable on light ground.
+  if font.SetShadowColor then
+    font:SetShadowColor(0, 0, 0, 0.9)
+    font:SetShadowOffset(1, -1)
   end
   return font
 end
 
--- Dark centre fading to transparent on both edges (two halves). Gradient API is unverified on Forever:
--- the pcall keeps a flat tint when it is missing.
+-- Dark centre fading to transparent on both edges. Built from thin vertical strips of stepped
+-- opacity, so it does not depend on the gradient API (unreliable on Forever).
 local function setBackground(f)
-  for _, side in ipairs({ "LEFT", "RIGHT" }) do
+  local w = WIDTH / BG_STRIPS
+  for i = 1, BG_STRIPS do
+    local mid = (i - 0.5) / BG_STRIPS -- 0..1 across the frame
+    local edge = math.min(mid, 1 - mid) -- distance to the nearest side
+    local t = math.min(1, edge / BG_FADE)
+    local alpha = BG_ALPHA * t * t * (3 - 2 * t) -- smoothstep: no hard edge
     local tex = f:CreateTexture(nil, "BACKGROUND")
-    tex:SetPoint("TOP" .. side)
-    tex:SetPoint("BOTTOM" .. side)
-    tex:SetPoint("TOP", f, "TOP")
-    tex:SetPoint("BOTTOM", f, "BOTTOM")
-    tex:SetColorTexture(0, 0, 0, BG_ALPHA)
-    if tex.SetGradient and CreateColor then
-      local clear, dark = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, BG_ALPHA)
-      pcall(tex.SetGradient, tex, "HORIZONTAL", side == "LEFT" and clear or dark, side == "LEFT" and dark or clear)
-    end
+    tex:SetSize(w, HEIGHT)
+    tex:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * w, 0)
+    tex:SetColorTexture(0, 0, 0, alpha)
   end
 end
 
@@ -73,9 +78,9 @@ function Reminder:EnsureFrame()
   end
   local titleFont = makeFont("FundraiserPopupTitleFont", "GameFontNormalHuge", 26, "OUTLINE")
   local subFont = makeFont("FundraiserPopupSubFont", "GameFontNormalLarge", 14, "OUTLINE")
-  local bodyFont = makeFont("FundraiserPopupBodyFont", "GameFontHighlightLarge", 16, "")
+  local bodyFont = makeFont("FundraiserPopupBodyFont", "GameFontHighlightLarge", 16, "OUTLINE")
   local rankFont = makeFont("FundraiserPopupRankFont", "GameFontNormalLarge", 22, "OUTLINE")
-  local smallFont = makeFont("FundraiserPopupSmallFont", "GameFontDisableSmall", 11, "")
+  local smallFont = makeFont("FundraiserPopupSmallFont", "GameFontDisableSmall", 11, "OUTLINE")
 
   local f = CreateFrame("Frame", "FundraiserReminderFrame", UIParent)
   f:SetSize(WIDTH, HEIGHT)
@@ -118,7 +123,7 @@ function Reminder:EnsureFrame()
 
   f.donated = f:CreateFontString(nil, "ARTWORK")
   f.donated:SetFontObject(smallFont)
-  f.donated:SetTextColor(0.85, 0.92, 1)
+  f.donated:SetTextColor(0.9, 0.95, 1)
   f.donated:SetPoint("TOP", f.rank, "BOTTOM", 0, -2)
 
   -- Goal bar: dark track with a gold fill whose width follows the raised share.
@@ -133,7 +138,7 @@ function Reminder:EnsureFrame()
 
   f.progress = f:CreateFontString(nil, "ARTWORK")
   f.progress:SetFontObject(smallFont)
-  f.progress:SetTextColor(0.85, 0.92, 1)
+  f.progress:SetTextColor(0.9, 0.95, 1)
   f.progress:SetJustifyH("CENTER")
   f.progress:SetPoint("TOP", f.barTrack, "BOTTOM", 0, -5)
 
@@ -141,6 +146,7 @@ function Reminder:EnsureFrame()
   f.hint:SetFontObject(smallFont)
   f.hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 6)
   f.hint:SetText(Fundraiser:T("REMINDER_DISMISS_HINT"))
+  f.hint:SetTextColor(0.85, 0.85, 0.85)
 
   f:SetScript("OnMouseDown", function()
     Reminder:Hide()
