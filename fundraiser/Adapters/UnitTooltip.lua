@@ -92,7 +92,13 @@ function UnitTooltip:Apply(tooltip)
       if text:find(Titles.GOLD_HEX, 1, true) then
         return "ok (already applied)"
       end
-      line:SetText(Titles.GuildLine(guild, rank, Fundraiser:T("TITLE_" .. key), colorHex(line)))
+      local title = Fundraiser:T("TITLE_" .. key)
+      if rank and rank ~= "" and text:find(rank, 1, true) then
+        -- Another addon (e.g. Leatrix Plus) already wrote "Guild - Rank": keep its text and colour.
+        line:SetText(Titles.GuildLine(text, nil, title))
+      else
+        line:SetText(Titles.GuildLine(guild, rank, title, colorHex(line)))
+      end
       tooltip:Show() -- recompute the tooltip width
       return "ok"
     end
@@ -100,12 +106,23 @@ function UnitTooltip:Apply(tooltip)
   return "guild line not found in lines 2-" .. MAX_SCAN_LINE
 end
 
+local function run(source, tooltip)
+  local reason = UnitTooltip:Apply(tooltip)
+  UnitTooltip.calls = (UnitTooltip.calls or 0) + 1
+  UnitTooltip.lastSource, UnitTooltip.lastReason = source, reason
+  UnitTooltip.lastLines = snapshotLines()
+end
+
 local function onUnitTooltip(source)
   return function(tooltip)
-    local reason = UnitTooltip:Apply(tooltip)
-    UnitTooltip.calls = (UnitTooltip.calls or 0) + 1
-    UnitTooltip.lastSource, UnitTooltip.lastReason = source, reason
-    UnitTooltip.lastLines = snapshotLines()
+    run(source, tooltip)
+    -- Other addons hook the same tooltip and may rewrite the guild line after us (Leatrix Plus
+    -- does). Look again one frame later, when every hook has run; Apply is idempotent.
+    if C_Timer and C_Timer.After then
+      C_Timer.After(0, function()
+        run(source .. "+1 frame", tooltip)
+      end)
+    end
   end
 end
 

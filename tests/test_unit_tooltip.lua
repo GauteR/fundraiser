@@ -31,6 +31,7 @@ do
   )
   assert_eq(Titles.GuildLine("Guild", nil, "Coin Goblin"), "Guild - |cffffd100Coin Goblin|r", "no rank")
   assert_eq(Titles.GuildLine("Guild", "Officer", nil), "Guild - Officer", "no title")
+  assert_eq(Titles.GuildLine("Guild - Officer", nil, "Coin Goblin"), "Guild - Officer - |cffffd100Coin Goblin|r", "text already holds guild and rank")
 end
 
 -- Scenario: who may see which title
