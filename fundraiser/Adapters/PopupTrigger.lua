@@ -39,14 +39,8 @@ local function reminderDeps()
     getGuildName = function()
       return Roster:GetGuildName()
     end,
-    getEventGuild = function()
-      return Store:GetEventGuild()
-    end,
-    setEventGuild = function(name)
-      Store:SetEventGuild(name)
-    end,
-    requireGuildMatch = function()
-      return Fundraiser.Config.REMINDER_REQUIRE_GUILD_MATCH ~= false
+    perGuildDb = function()
+      return Fundraiser.Config.PER_GUILD_DB ~= false
     end,
     isBackupOnly = function()
       return Fundraiser.Domain.Settings.IsBackupOnly(Fundraiser.Config)

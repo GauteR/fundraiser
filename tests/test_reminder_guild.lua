@@ -1,4 +1,4 @@
--- Pure Lua tests: the popup only shows in the guild the event belongs to (SavedVariables are account-wide).
+-- Pure Lua tests: the popup and the guild sync wait for a known guild (the store itself is per guild).
 local root = arg and arg[0] and arg[0]:match("(.+)[/\\]") or "."
 local repo = root .. "/.."
 
@@ -20,59 +20,38 @@ end
 
 local event = { id = "e1", goalCopper = 1000000 }
 local function deps(o)
-  local d = {
+  return {
     getEvent = function() return event end,
     getReminderState = function() return {} end,
     getPlayerName = function() return "Alt" end,
     getContributions = function() return {} end,
     isInGuild = function() return o.inGuild end,
     getGuildName = function() return o.guild end,
-    getEventGuild = function() return o.stored end,
-    setEventGuild = function(n) o.stored = n end,
+    perGuildDb = o.perGuildDb and function() return o.perGuildDb() end or nil,
   }
-  return d
 end
 local NOW = 1000000
 
-do -- Given a guildless alt, When the popup is due, Then it is suppressed
-  local o = { inGuild = false }
-  assert_eq((UC.ShouldShowReminder(deps(o), NOW)), false, "guildless alt: no popup")
+do -- Given a guildless character, Then the popup is suppressed
+  assert_eq((UC.ShouldShowReminder(deps({ inGuild = false }), NOW)), false, "guildless: no popup")
 end
-do -- Given an alt in another guild, Then suppressed
-  local o = { inGuild = true, guild = "Other", stored = "Main" }
-  assert_eq((UC.ShouldShowReminder(deps(o), NOW)), false, "other guild: no popup")
+do -- Given a guilded character, Then the popup shows
+  assert_eq((UC.ShouldShowReminder(deps({ inGuild = true, guild = "Main" }), NOW)), true, "guilded: popup")
 end
-do -- Given the same guild, Then shown
-  local o = { inGuild = true, guild = "Main", stored = "Main" }
-  assert_eq((UC.ShouldShowReminder(deps(o), NOW)), true, "same guild: popup")
+do -- Given the guild name has not loaded yet, Then no popup (the caller retries)
+  assert_eq((UC.ShouldShowReminder(deps({ inGuild = true }), NOW)), false, "guild name not loaded: no popup")
 end
-do -- Given a legacy event without a stored guild, Then shown and the guild is backfilled
-  local o = { inGuild = true, guild = "Main" }
-  assert_eq((UC.ShouldShowReminder(deps(o), NOW)), true, "legacy event: popup")
-  assert_eq(o.stored, "Main", "legacy event: guild backfilled")
-end
-do -- Given guild data not loaded yet, Then no popup (caller retries)
-  local o = { inGuild = true }
-  assert_eq((UC.ShouldShowReminder(deps(o), NOW)), false, "guild name not loaded: no popup")
-end
-do -- Given the flag turned off, Then any character shows it
-  local o = { inGuild = false }
-  local d = deps(o)
-  d.requireGuildMatch = function() return false end
-  assert_eq((UC.ShouldShowReminder(d, NOW)), true, "flag off: popup")
+do -- Given the per-guild flag is off, Then the old behaviour applies
+  local o = { inGuild = false, perGuildDb = function() return false end }
+  assert_eq((UC.ShouldShowReminder(deps(o), NOW)), true, "flag off: popup")
 end
 
 -- GuildScope is shared by the popup and the guild sync.
 do
   local scope = function(o) return UC.GuildScope(deps(o)) end
-  assert_eq(scope({ inGuild = true, guild = "Main", stored = "Main" }), "ok", "scope: same guild")
+  assert_eq(scope({ inGuild = true, guild = "Main" }), "ok", "scope: guilded")
   assert_eq(scope({ inGuild = false }), "no_guild", "scope: guildless")
   assert_eq(scope({ inGuild = true }), "unknown", "scope: guild name not loaded")
-  assert_eq(scope({ inGuild = true, guild = "Other", stored = "Main" }), "mismatch", "scope: other guild")
-  local saved = event
-  event = nil
-  assert_eq(scope({ inGuild = false }), "ok", "scope: no stored event, nothing to protect")
-  event = saved
 end
 
 if failed > 0 then os.exit(1) end

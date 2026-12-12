@@ -4,6 +4,7 @@ local root = arg and arg[0] and arg[0]:match("(.+)[/\\]") or "."
 local repo = root .. "/.."
 
 dofile(repo .. "/fundraiser/Config.lua")
+dofile(repo .. "/fundraiser/Domain/GuildDb.lua")
 dofile(repo .. "/fundraiser/Adapters/Store.lua")
 dofile(repo .. "/fundraiser/UI/Ledger.lua")
 
@@ -21,7 +22,8 @@ local Ledger = Fundraiser.UI.Ledger
 
 -- Store: change listener ------------------------------------------------------
 do
-  Store.db = { contributions = {} }
+  _G.FundraiserDB = nil
+  Store.db = nil
   local calls = 0
   Store:OnContributionsChanged(function()
     calls = calls + 1

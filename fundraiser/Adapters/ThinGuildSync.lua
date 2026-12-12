@@ -25,23 +25,14 @@ function Sync:GuildScopeDeps()
   local Store = Fundraiser.Adapters.Store
   local Roster = Fundraiser.Adapters.Roster
   return {
-    getEvent = function()
-      return Store:GetEvent()
-    end,
     isInGuild = function()
       return Roster:IsInGuild()
     end,
     getGuildName = function()
       return Roster:GetGuildName()
     end,
-    getEventGuild = function()
-      return Store:GetEventGuild()
-    end,
-    setEventGuild = function(name)
-      Store:SetEventGuild(name)
-    end,
-    requireGuildMatch = function()
-      return cfg().SYNC_REQUIRE_GUILD_MATCH ~= false
+    perGuildDb = function()
+      return cfg().PER_GUILD_DB ~= false
     end,
   }
 end
@@ -58,7 +49,7 @@ function Sync:Send(payload)
   if not IsInGuild or not IsInGuild() then
     return false
   end
-  -- Never put another guild's campaign (event, donor names, amounts) on this guild's channel.
+  -- Wait until the guild is known: the campaign store is per guild, so a scratch scope would sync nothing.
   if not self:GuildScopeOk() then
     return false
   end
@@ -236,7 +227,7 @@ function Sync:OnAddonMessage(prefix, message, channel, sender)
   if channel ~= "GUILD" then
     return
   end
-  -- Ignore the guild channel of a guild the stored campaign does not belong to.
+  -- Same gate on receive: nothing is stored before the guild is known.
   if not self:GuildScopeOk() then
     return
   end
@@ -391,6 +382,7 @@ function Sync:Initialize()
     if event == "CHAT_MSG_ADDON" then
       self:OnAddonMessage(...)
     elseif event == "PLAYER_GUILD_UPDATE" then
+      Fundraiser.Adapters.Store:InvalidateScope()
       self:BroadcastHello()
       self:BroadcastDigest()
     end

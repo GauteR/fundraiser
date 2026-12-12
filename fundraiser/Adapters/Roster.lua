@@ -28,6 +28,18 @@ function Roster:GetGuildName()
   return nil
 end
 
+-- "<guild>-<realm>" of the player's guild, or nil when guildless or the guild name has not loaded.
+function Roster:GetGuildKey()
+  if not self:IsInGuild() or not GetGuildInfo then
+    return nil
+  end
+  local name, _, _, realm = GetGuildInfo("player")
+  realm = realm
+    or (GetNormalizedRealmName and GetNormalizedRealmName())
+    or (GetRealmName and GetRealmName())
+  return Fundraiser.Domain.GuildDb.Key(name, realm), realm
+end
+
 function Roster:GetPlayerRankIndex()
   -- Debug override: /fundraiser debug asrank <n> | member | officer | asrank clear
   if self.rankOverride ~= nil then

@@ -384,7 +384,8 @@ end
 -- Scenario: Publishing a new event archives the previous campaign and clears active ledger
 do
   -- Given Store with an old event and one contribution
-  dofile(repo .. "/fundraiser/Adapters/Store.lua")
+  dofile(repo .. "/fundraiser/Domain/GuildDb.lua")
+dofile(repo .. "/fundraiser/Adapters/Store.lua")
   _G.FundraiserDB = nil
   local Store = Fundraiser.Adapters.Store
   Store.db = nil

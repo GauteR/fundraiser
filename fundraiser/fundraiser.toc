@@ -19,6 +19,7 @@ Domain/Reminder.lua
 Domain/Titles.lua
 Domain/Ledger.lua
 Domain/Audit.lua
+Domain/GuildDb.lua
 Domain/GuildBankLog.lua
 Domain/Reconcile.lua
 Domain/ShellPages.lua

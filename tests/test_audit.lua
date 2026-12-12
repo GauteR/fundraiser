@@ -7,6 +7,7 @@ dofile(repo .. "/fundraiser/Config.lua")
 dofile(repo .. "/fundraiser/Domain/Audit.lua")
 dofile(repo .. "/fundraiser/Domain/Settings.lua")
 dofile(repo .. "/fundraiser/Domain/Ledger.lua")
+dofile(repo .. "/fundraiser/Domain/GuildDb.lua")
 dofile(repo .. "/fundraiser/Adapters/Store.lua")
 dofile(repo .. "/fundraiser/Adapters/Audit.lua")
 

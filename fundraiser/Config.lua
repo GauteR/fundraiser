@@ -57,15 +57,13 @@ Fundraiser.Config = {
 
   -- Addon message prefix (max 16 characters on Classic-era clients).
   COMM_PREFIX = "Fundraiser",
-  -- Sync only with the guild the stored campaign belongs to (SavedVariables are account-wide).
-  SYNC_REQUIRE_GUILD_MATCH = true,
   PROTOCOL = "1",
 
   -- Base reminder interval in seconds. Fixed: the popup gets rarer with the donor's share of
   -- the goal (Domain/Reminder.lua), so there is no per-event or per-user interval.
   REMINDER_BASE_INTERVAL = 86400,
-  -- Popup only for characters in the guild the event belongs to (SavedVariables are account-wide).
-  REMINDER_REQUIRE_GUILD_MATCH = true,
+  -- One campaign per guild in FundraiserDB (guilds["<guild>-<realm>"]); false = the old single shared campaign.
+  PER_GUILD_DB = true,
   -- Admin UI requires rankIndex <= this (0 = GM). 99 = everyone, so anyone can set the addon up.
   DEFAULT_MIN_ADMIN_RANK = 99,
 

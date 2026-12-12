@@ -638,32 +638,19 @@ function UC.MergeRemoteLedger(deps, remoteEntries, senderName, senderRankIndex)
   return merged, changed
 end
 
--- Does the stored campaign belong to the guild this character is in? SavedVariables are account-wide,
--- so an alt in another guild (or none) must not show, send or accept the main character's campaign.
--- Returns "ok" | "no_guild" | "unknown" (guild name not loaded yet) | "mismatch".
--- Without a stored event there is nothing to protect ("ok"); events stored before the guild was
--- recorded are bound to the first guild that loads them.
+-- May this character use the campaign store and the guild channel? FundraiserDB keeps one campaign
+-- per guild (Domain/GuildDb.lua), so a character only ever sees its own guild's data; this gate
+-- additionally holds the popup and the sync back until the guild is known.
+-- Returns "ok" | "no_guild" | "unknown" (guild name not loaded yet).
 function UC.GuildScope(deps)
-  local event = deps.getEvent and deps.getEvent() or nil
-  if not event then
-    return "ok"
-  end
-  if deps.requireGuildMatch and deps.requireGuildMatch() == false then
+  if deps.perGuildDb and deps.perGuildDb() == false then
     return "ok"
   end
   if deps.isInGuild and not deps.isInGuild() then
     return "no_guild"
   end
-  local live = deps.getGuildName and deps.getGuildName() or nil
-  if not live then
+  if deps.getGuildName and not deps.getGuildName() then
     return "unknown"
-  end
-  local stored = deps.getEventGuild and deps.getEventGuild() or nil
-  if stored and stored ~= live then
-    return "mismatch"
-  end
-  if not stored and deps.setEventGuild then
-    deps.setEventGuild(live)
   end
   return "ok"
 end

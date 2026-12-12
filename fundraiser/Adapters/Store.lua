@@ -12,14 +12,9 @@ local MAX_ARCHIVES = 25
 
 local function emptyDb()
   return {
-    event = nil,
-    contributions = {},
-    presence = {},
-    reminder = {},
+    guilds = {},
     settings = {},
-    archives = {},
     audit = {},
-    resetEpoch = 0,
   }
 end
 
@@ -63,31 +58,95 @@ function Store:ApplySettingsToConfig()
   end
 end
 
+local function savedVariableName()
+  return (Fundraiser.Config and Fundraiser.Config.SAVED_VARIABLE) or "FundraiserDB"
+end
+
+-- Account-wide root of FundraiserDB (settings, audit, minimap position, guilds). Reloaded when the
+-- global was replaced (new session, tests).
+function Store:Root()
+  local g = _G[savedVariableName()]
+  if self.root == nil or self.root ~= g then
+    return self:Load()
+  end
+  return self.root
+end
+
 function Store:Load()
-  local name = (Fundraiser.Config and Fundraiser.Config.SAVED_VARIABLE) or "FundraiserDB"
+  local name = savedVariableName()
   local db = _G[name]
   if type(db) ~= "table" then
     db = emptyDb()
     _G[name] = db
   end
-  db.contributions = db.contributions or {}
-  db.presence = db.presence or {}
-  db.reminder = db.reminder or {}
+  db.guilds = db.guilds or {}
   db.settings = db.settings or {}
+  db.audit = db.audit or {}
   -- Legacy keys from the removed Target page and item lots.
   db.target, db.sharedIgnore, db.lots = nil, nil, nil
-  db.archives = db.archives or {}
-  db.audit = db.audit or {}
-  db.resetEpoch = tonumber(db.resetEpoch) or 0
-  self.db = db
+  self.root = db
+  self.db, self.dbKey, self.dbScratch = nil, nil, nil
   self:ApplySettingsToConfig()
   return db
 end
 
+local function perGuild()
+  return not Fundraiser.Config or Fundraiser.Config.PER_GUILD_DB ~= false
+end
+
+-- Key of the scope the current character works in: "<guild>-<realm>", GuildDb.SHARED when the
+-- per-guild layout is off (or the Roster adapter is absent, as in bare tests), nil when guildless
+-- or the guild name has not loaded yet.
+local function currentKey()
+  local GuildDb = Fundraiser.Domain.GuildDb
+  local Roster = Fundraiser.Adapters.Roster
+  if not perGuild() or not (Roster and Roster.GetGuildKey) then
+    return GuildDb.SHARED
+  end
+  return Roster:GetGuildKey()
+end
+
+-- Forget the resolved scope (guild joined, left or loaded); the next access resolves it again.
+function Store:InvalidateScope()
+  self.db, self.dbKey, self.dbScratch = nil, nil, nil
+end
+
+-- The campaign table of the current guild: event, ledger, presence, reminder state, archives and
+-- reset epoch. A guildless character (or one whose guild has not loaded) gets an unsaved scratch
+-- table, so it never reads or writes another guild's campaign.
+function Store:Campaign()
+  local root = self:Root()
+  -- A table set from outside (tests) or resolved for the same key stays.
+  if self.db and not self.dbScratch and (self.dbKey == nil or self.dbKey == currentKey()) then
+    return self.db
+  end
+  local GuildDb = Fundraiser.Domain.GuildDb
+  local key = currentKey()
+  if key == nil then
+    if not (self.db and self.dbScratch) then
+      self.db, self.dbKey, self.dbScratch = GuildDb.Ensure({}), nil, true
+    end
+    return self.db
+  end
+  local scope
+  if key == GuildDb.SHARED then
+    scope = GuildDb.Ensure(root)
+  else
+    local _, realm = Fundraiser.Adapters.Roster:GetGuildKey()
+    local owner = GuildDb.MigrateLegacy(root, key, realm)
+    if owner then
+      audit("DB_MIGRATED", "single campaign moved to guild " .. tostring(owner))
+    end
+    scope = GuildDb.Scope(root, key)
+  end
+  self.db, self.dbKey, self.dbScratch = scope, key, nil
+  return scope
+end
+
 function Store:GetAudit()
-  self.db = self.db or self:Load()
-  self.db.audit = self.db.audit or {}
-  return self.db.audit
+  local root = self:Root()
+  root.audit = root.audit or {}
+  return root.audit
 end
 
 function Store:AppendAudit(entry)
@@ -98,14 +157,14 @@ function Store:AppendAudit(entry)
 end
 
 function Store:ClearAudit()
-  self.db = self.db or self:Load()
-  self.db.audit = {}
-  return self.db.audit
+  local root = self:Root()
+  root.audit = {}
+  return root.audit
 end
 
 function Store:GetSettings()
-  self.db = self.db or self:Load()
-  local stored = self.db.settings or {}
+  local root = self:Root()
+  local stored = root.settings or {}
   local defaults = defaultSettingsFromConfig()
   return {
     defaultMinAdminRank = tonumber(stored.defaultMinAdminRank) or defaults.defaultMinAdminRank,
@@ -138,8 +197,8 @@ function Store:SetSettings(raw)
     return nil, err
   end
   local before = self:GetSettings()
-  self.db = self.db or self:Load()
-  self.db.settings = normalized
+  local root = self:Root()
+  root.settings = normalized
   self:ApplySettingsToConfig()
   local changes = {}
   for _, key in ipairs({ "defaultMinAdminRank", "backupOnly" }) do
@@ -155,48 +214,32 @@ end
 
 -- Minimap button position (degrees); nil until the player drags it.
 function Store:GetMinimapAngle()
-  self.db = self.db or self:Load()
-  local angle = tonumber(self.db.minimapAngle)
+  local root = self:Root()
+  local angle = tonumber(root.minimapAngle)
   return angle
 end
 
 function Store:SetMinimapAngle(angle)
-  self.db = self.db or self:Load()
-  self.db.minimapAngle = tonumber(angle)
+  local root = self:Root()
+  root.minimapAngle = tonumber(angle)
 end
 
 function Store:GetEvent()
-  return self.db and self.db.event or nil
-end
-
--- Guild the stored event belongs to (recorded locally, not on the wire); nil for legacy events.
-function Store:GetEventGuild()
-  return self.db and self.db.eventGuild or nil
-end
-
-function Store:SetEventGuild(name)
-  self.db = self.db or self:Load()
-  self.db.eventGuild = name
+  return self:Campaign().event
 end
 
 function Store:SetEvent(event)
-  self.db = self.db or self:Load()
-  local before = self.db.event
-  self.db.event = event
-  if not event then
-    self.db.eventGuild = nil
-  elseif not before or before.id ~= event.id then
-    local Roster = Fundraiser.Adapters.Roster
-    self.db.eventGuild = Roster and Roster.IsInGuild and Roster:IsInGuild() and Roster:GetGuildName() or nil
-  end
+  local db = self:Campaign()
+  local before = db.event
+  db.event = event
   if event and (not before or before.id ~= event.id or before.revision ~= event.revision) then
     audit("EVENT_SET", string.format("id=%s rev=%s publisher=%s", tostring(event.id), tostring(event.revision), tostring(event.publisher)))
   end
 end
 
 function Store:GetContributions()
-  self.db = self.db or self:Load()
-  return self.db.contributions
+  local db = self:Campaign()
+  return db.contributions
 end
 
 -- Listeners run after every SetContributions (guild bank, guild sync, manual rows).
@@ -207,47 +250,47 @@ function Store:OnContributionsChanged(fn)
 end
 
 function Store:SetContributions(list)
-  self.db = self.db or self:Load()
-  self.db.contributions = list or {}
+  local db = self:Campaign()
+  db.contributions = list or {}
   for _, fn in ipairs(contributionListeners) do
     fn()
   end
 end
 
 function Store:GetPresence()
-  self.db = self.db or self:Load()
-  return self.db.presence
+  local db = self:Campaign()
+  return db.presence
 end
 
 function Store:SetPresenceEntry(key, entry)
-  self.db = self.db or self:Load()
-  self.db.presence[key] = entry
+  local db = self:Campaign()
+  db.presence[key] = entry
 end
 
 function Store:GetReminderState()
-  self.db = self.db or self:Load()
-  return self.db.reminder
+  local db = self:Campaign()
+  return db.reminder
 end
 
 function Store:SetReminderState(state)
-  self.db = self.db or self:Load()
-  self.db.reminder = state or {}
+  local db = self:Campaign()
+  db.reminder = state or {}
 end
 
 function Store:GetArchives()
-  self.db = self.db or self:Load()
-  return self.db.archives or {}
+  local db = self:Campaign()
+  return db.archives or {}
 end
 
 function Store:GetResetEpoch()
-  self.db = self.db or self:Load()
-  return tonumber(self.db.resetEpoch) or 0
+  local db = self:Campaign()
+  return tonumber(db.resetEpoch) or 0
 end
 
 function Store:SetResetEpoch(epoch)
-  self.db = self.db or self:Load()
-  self.db.resetEpoch = math.max(0, math.floor(tonumber(epoch) or 0))
-  return self.db.resetEpoch
+  local db = self:Campaign()
+  db.resetEpoch = math.max(0, math.floor(tonumber(epoch) or 0))
+  return db.resetEpoch
 end
 
 function Store:BumpResetEpoch()
@@ -259,8 +302,8 @@ function Store:ArchiveEvent(event, contributions, archivedAt)
   if not event then
     return nil
   end
-  self.db = self.db or self:Load()
-  self.db.archives = self.db.archives or {}
+  local db = self:Campaign()
+  db.archives = db.archives or {}
   local rows = contributions or {}
   local Ledger = Fundraiser.Domain and Fundraiser.Domain.Ledger
   if Ledger and Ledger.FilterByEvent and event.id then
@@ -271,10 +314,10 @@ function Store:ArchiveEvent(event, contributions, archivedAt)
     contributions = copyTable(rows),
     archivedAt = tonumber(archivedAt) or 0,
   }
-  self.db.archives[#self.db.archives + 1] = entry
+  db.archives[#db.archives + 1] = entry
   audit("EVENT_ENDED", string.format("id=%s rows=%d", tostring(event.id), #rows))
-  while #self.db.archives > MAX_ARCHIVES do
-    table.remove(self.db.archives, 1)
+  while #db.archives > MAX_ARCHIVES do
+    table.remove(db.archives, 1)
   end
   return entry
 end
@@ -290,37 +333,44 @@ function Store:RestoreConfigFileDefaults()
   end
 end
 
--- Wipe SavedVariables to empty defaults and restore Config file defaults for Options overlays.
+-- Wipe the settings and this guild's campaign to empty defaults (other guilds are kept) and restore Config file defaults for Options overlays.
 function Store:ResetAll()
-  local name = (Fundraiser.Config and Fundraiser.Config.SAVED_VARIABLE) or "FundraiserDB"
+  local name = savedVariableName()
+  local old = self.root
   local db = emptyDb()
-  -- The audit trail survives a reset (it records the reset itself).
-  if self.db and type(self.db.audit) == "table" then
-    db.audit = self.db.audit
+  -- The audit trail survives a reset (it records the reset itself); other guilds' campaigns too.
+  if old then
+    db.audit = old.audit or db.audit
+    db.guilds = old.guilds or db.guilds
+  end
+  local key = currentKey()
+  if key and key ~= Fundraiser.Domain.GuildDb.SHARED then
+    db.guilds[key] = nil
   end
   _G[name] = db
-  self.db = db
+  self.root = db
+  self.db, self.dbKey, self.dbScratch = nil, nil, nil
   self:RestoreConfigFileDefaults()
   self:ApplySettingsToConfig()
   return db
 end
 
 function Store:ClearPresence()
-  self.db = self.db or self:Load()
-  self.db.presence = {}
-  return self.db.presence
+  local db = self:Campaign()
+  db.presence = {}
+  return db.presence
 end
 
 function Store:ClearLedger()
-  self.db = self.db or self:Load()
-  self.db.contributions = {}
-  return self.db.contributions
+  local db = self:Campaign()
+  db.contributions = {}
+  return db.contributions
 end
 
 function Store:ClearEvent()
-  self.db = self.db or self:Load()
-  self.db.event = nil
-  self.db.reminder = {}
+  local db = self:Campaign()
+  db.event = nil
+  db.reminder = {}
   return true
 end
 

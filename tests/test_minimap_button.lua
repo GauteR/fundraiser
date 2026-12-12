@@ -5,6 +5,7 @@ local repo = root .. "/.."
 
 dofile(repo .. "/fundraiser/UI/Lib/Theme.lua")
 dofile(repo .. "/fundraiser/UI/MinimapButton.lua")
+dofile(repo .. "/fundraiser/Domain/GuildDb.lua")
 dofile(repo .. "/fundraiser/Adapters/Store.lua")
 
 local MB = Fundraiser.UI.MinimapButton

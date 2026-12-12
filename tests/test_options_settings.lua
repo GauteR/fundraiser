@@ -8,6 +8,7 @@ dofile(repo .. "/fundraiser/Locale/enUS.lua")
 dofile(repo .. "/fundraiser/Domain/Rank.lua")
 dofile(repo .. "/fundraiser/Domain/Roles.lua")
 dofile(repo .. "/fundraiser/Domain/Settings.lua")
+dofile(repo .. "/fundraiser/Domain/GuildDb.lua")
 dofile(repo .. "/fundraiser/Adapters/Store.lua")
 
 local failed = 0
@@ -283,9 +284,9 @@ do
   _G.FundraiserDB = { target = { minValue = 5 }, sharedIgnore = { [1] = {} }, lots = { { id = "x" } } }
   Store.db = nil
   Store:Load()
-  assert_eq(Store.db.target, nil, "legacy target prefs dropped")
-  assert_eq(Store.db.sharedIgnore, nil, "legacy shared ignore dropped")
-  assert_eq(Store.db.lots, nil, "legacy lots dropped")
+  assert_eq(Store.root.target, nil, "legacy target prefs dropped")
+  assert_eq(Store.root.sharedIgnore, nil, "legacy shared ignore dropped")
+  assert_eq(Store.root.lots, nil, "legacy lots dropped")
 end
 
 -- Scenario: backupOnly setting is normalized, persisted, and overlaid on Config
