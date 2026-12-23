@@ -1,6 +1,5 @@
 ---
 description: Save all findings in MEMORIES.md; do all addon work in git worktrees and publish from them
-alwaysApply: true
 ---
 
 # Memories and worktrees
@@ -21,6 +20,6 @@ alwaysApply: true
 ## Publish from the worktree
 
 - Publish the addon you are working on from **that worktree's** `scripts/publish-local.sh` / `.ps1`, so Forever runs the worktree's code and not an older install. Do this after every change you want to test in game and before asking for a `/reload` test.
-- Publishing is per addon. When the worktree depends on another addon (e.g. `bracket-NN` on `bracket-core`), install that one at the matching version too, from its own worktree or `main`. An old core with a new module fails silently.
+- Publishing is per addon. When the worktree depends on another addon (e.g. `whatcraft-enchanting` on a shared core addon), install that one at the matching version too, from its own worktree or `main`. An old core with a new module fails silently.
 - Publish only when the tests pass (the script runs them; use `-SkipTests` only with an explicit reason).
 - Report what you published and from which path/branch.

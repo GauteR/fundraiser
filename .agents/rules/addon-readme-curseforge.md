@@ -1,6 +1,5 @@
 ---
 description: Every addon repo has README.md, docs/CURSEFORGE.md, docs/GLOSSARY.md, LICENSE and CHANGELOG.md
-alwaysApply: true
 ---
 
 # Addon project files

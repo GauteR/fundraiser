@@ -1,6 +1,5 @@
 ---
 description: Every addon repo carries a LICENSE with copyright GauteR (MIT)
-alwaysApply: true
 ---
 
 # Addon license

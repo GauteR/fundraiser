@@ -1,6 +1,5 @@
 ---
 description: Use the gh-plan and gh-sync skills for all GitHub issue work
-alwaysApply: true
 ---
 
 # GitHub issues
