@@ -1,139 +1,173 @@
 ﻿# Fundraiser
 
-A fundraiser addon to help your guild fund its in-game events on **World of Warcraft: Forever**.
+Helps your guild raise gold for its events in **World of Warcraft: Forever**. Officers set a goal, members donate gold to the guild bank, and every install keeps a shared record of who gave what.
 
-Officers publish a shared campaign (name, goal). Members see a centered popup at login and at the guild bank asking them to donate gold to the **guild vault**. The **ledger** records guild vault gold deposits and meshes across every installed client; officers view it in the UI (not encrypted).
+## What it does
 
-| | |
-| --- | --- |
-| Interface | `16001` (Forever / build line 1.60.x) |
-| Slash command | `/fundraiser` |
-| Language | English (UI and docs) |
-| Version | From git tag via `@project-version@` in TOC (see [`docs/RELEASE.md`](docs/RELEASE.md)) |
-
-## Features
-
-- Feature flags in [`fundraiser/Config.lua`](fundraiser/Config.lua): `ENABLED`, `COMM`, `RESET_SYNC`, `FORCE_SYNC`, `REMINDER`, `BACKUP_ONLY_OPTION`, `ADMIN_UI`, `END_EVENT`, `LEDGER`, `LOGIN_RESYNC`, `AUDIT`, `LEDGER_CRUD`, `LEDGER_AUTO_REFRESH`, `GUILDBANK`, `DEBUG`
-- Officer-published event: name, required fundraising goal (gold), optional goal note. Guild only: there is no donation-target character.
-- **Guild bank donations**: your own gold deposits to the guild vault are recorded in the ledger automatically (`GUILDBANK`), even with **Only backup** on. Officers can add deposits from players without the addon with **Import money log** (Add donation page, guild bank open), and add other donations by hand.
-- **Donation popup**: centered, transparent, with icons and large fonts. Shown after login and when you open the guild bank during an active event, with what remains until the goal and what you have donated, plus a silly title for how much you have given at the bottom; click to dismiss. The more you have given (share of the goal: under 1% every 24 hours, under 5% every 3rd, under 10% every 10th, from 10% never), the rarer it gets. **Only backup** (Options or `/fundraiser backup`) turns it off.
-- Thin guild sync (`HELLO` / `EVENT` / `LEDGER` / `DIGEST` / `RESET`), see [`docs/SYNC.md`](docs/SYNC.md)
-- Publishing a new event archives the previous event + ledger locally and clears the active ledger
-- Ending an event (`END_EVENT`): Minus on the event card archives the campaign, clears active event+ledger, and broadcasts `RESET campaign` to the guild (no replacement event)
-- Options -> AddOns -> Fundraiser: status, online installs (name / status / version), global min admin rank; admin **Danger zone** (local clears + **Broadcast reset**)
-- One window with a left menu (Home / Ledger / Settings) and top-bar buttons (+ new event, - end event, refresh) and a logo band; `/fundraiser ledger` opens the ledger page: scrollable ledger of the active event with archived campaigns as one summary line each; **Set MOTD** (left menu) posts raised/goal and the top contributor to the guild message (confirmation, needs MOTD permission)
-- Pure Lua unit tests (Given / When / Then scenarios)
-
-Rows saved by older versions (mail and auction sales to a donation target) stay readable in the ledger. Mail, auction, vendor and the Target page were removed.
+- **One campaign for the whole guild**: an officer sets a name and a gold goal. Everyone with the addon gets it.
+- **Donations count by themselves**: when you deposit gold in the guild bank, it is added to the ledger and shared with the guild.
+- **A friendly reminder**: a popup shows how much is left and how much you have given. The more you give, the less often it shows.
+- **Donor titles**: you earn a silly title as your share of the goal grows. It shows in the popup and on player tooltips.
+- **Officer tools**: a progress dashboard, the full ledger, manual donations, guild bank log import and a one-click guild message.
 
 ## Install
 
-1. Copy the `fundraiser` folder into your Forever AddOns directory, for example:
+1. Copy the `fundraiser` folder into your Forever AddOns folder, for example `World of Warcraft\_forever_\Interface\AddOns\fundraiser`.
+2. Restart the game, or log out and back in. After later updates, `/reload` is enough.
+3. Enable **Fundraiser** in the character addon list if it is off.
 
-   `World of Warcraft\_forever_\Interface\AddOns\fundraiser`
+No other addons are needed. The more guild members run it, the better the ledger stays in sync.
 
-2. Restart the client, or log out and back in.
-3. Enable **Fundraiser** on the character addon list if it is disabled.
-4. Type `/fundraiser` in chat.
+## For members
 
-Local publish: `./scripts/publish-local.sh` or `scripts/publish-local.ps1`, then `/reload`.
+- **Donate**: put gold in the guild bank. That's it. The addon records your deposit and tells the guild.
+- **The popup** appears after you log in and when you open the guild bank, while a campaign is running. It shows what is left of the goal, what you have given and your title. Click it to close it.
+- **How often**: by default once a day. Once you have given 1% of the goal it shows every 3 days, from 5% every 10 days, and from 10% not at all.
+- **Turn it off**: tick **Disable notifications** under **Esc → Options → AddOns → Fundraiser**, or type `/fundraiser backup`. Your donations still count, and officers see you as a backup install.
+- **Your title** shows at the end of the guild line when someone hovers you. You always see your own; officers see everyone's.
 
-### Solo debug (no other guild clients)
-
-With `Config.DEBUG = true`:
-
-```
-/fundraiser debug help
-/fundraiser debug seed
-/fundraiser debug hello DebugMember
-/fundraiser debug event 0
-/fundraiser debug ledger DebugDonor 50000 gift
-/fundraiser debug reminder     (preview the popup)
-/fundraiser debug dismiss
-/fundraiser debug presence
-/fundraiser debug access
-/fundraiser debug member
-/fundraiser debug officer
-/fundraiser debug asrank 9
-/fundraiser debug asrank clear
-```
-
-## Usage
-
-1. Set **Defaults** under Settings -> AddOns -> Fundraiser (or **Settings** in the left menu): the global min admin rank (rank index <= this may manage).
-2. Officers: `/fundraiser` opens the admin status dashboard (event, progress toward goal, ledger status, bar chart of the amount donated by each donor, with initials and the full name and amount on hover). Press **New event** (+), fill fields including **Goal (gold)** (required) -> **Publish event**. Press **End event** (-) to archive and clear the active campaign for the guild without a replacement. Members get a chat refusal if they open `/fundraiser`.
-3. Members: donate gold to the guild vault. It is recorded for you; the popup shows your total.
-4. Officers after a donation drive: open the guild bank, then **Add donation** -> **Import money log** to add deposits from members without the addon.
-
-Close windows with the X in the title bar or Escape (`UISpecialFrames`). The minimap button (drag to move; `MINIMAP_BUTTON`) opens and closes the window.
-
-### Options (Settings -> AddOns -> Fundraiser)
-
-| Control | Meaning |
+| Command | What it does |
 | --- | --- |
-| Help | Short pitch: fund guild events |
-| Only backup | Checkbox above Status (saved at once): no popup; shown as Only backup in Online installs. Same switch: `/fundraiser backup [on\|off\|status]` (no argument toggles) |
-| Status | Settings-style rows: addon enabled, guild, active event, admin access, installed count |
-| Online installs | Scrollable table (name / status / version from HELLO) |
-| Defaults | Min admin rank; Apply saves to `FundraiserDB.settings`. Admins only (read-only for others; `Config.DEFAULTS_ADMIN_ONLY`) |
-| Danger zone (admin) | Local reset/clear actions; **Broadcast reset** sends guild `RESET\|all` (requires `COMM` + `RESET_SYNC`, rank-gated on receive). Also **Sync campaign** (requires `COMM` + `FORCE_SYNC`). Hidden without admin access |
-| Open Fundraiser | Shown only when your rank may manage fundraisers |
+| `/fundraiser backup` | Turns notifications off or on (toggles). |
+| `/fundraiser backup on` / `off` | Turns "only backup" on (no popup) or off. |
+| `/fundraiser backup status` | Shows whether notifications are on. |
+| `/fundraiser status` | Shows whether the addon is enabled. |
 
-Defaults are stored in `FundraiserDB.settings` and overlaid onto `Config` at load. Forever may not restore SavedVariables after a cold start: re-apply in Options if needed; guild peers refill the ledger. `DEBUG` stays in `Config.lua` only.
+## For officers
 
-## Configuration
+Who counts as an officer is set by the **minimum admin rank** (0 = Guild Master, 1 = the rank below, and so on). Out of the box it is 99, so everyone can set the addon up. Lower it in Settings once your officers are in place.
 
-Edit [`fundraiser/Config.lua`](fundraiser/Config.lua) for feature flags and compile-time defaults (Options can override the rank at runtime via SavedVariables):
+Open the window with `/fundraiser` or the minimap button (drag it to move it). Members who try get a short "your rank cannot manage fundraisers" message.
 
-| Setting | Default | Meaning |
+### The window
+
+The left menu has:
+
+- **Home**: the active campaign, progress towards the goal, and a bar chart of how much each donor gave (hover a bar for the full name and amount).
+- **Ledger**: every donation of this campaign, with older campaigns as one summary line each. **Add** records a donation made outside the guild bank (for example gold traded in person). Select a row to **Edit** or **Delete** it; only hand-added rows can be edited. Changes are shared with the guild.
+- **Audit log**: a local record of campaigns, resets, settings changes, syncs and MOTD updates on this character. **Clear log** empties it.
+- **Advanced**: guild bank tools. Open the guild bank first.
+  - **Import money log** adds deposits from members who don't run the addon. Deposits already in the ledger are skipped.
+  - **Remove duplicates** cleans up guild bank rows that older versions imported twice. You confirm before anything is removed.
+  - **Reconcile** compares the ledger with the money log and the bank balance. It only reads; it changes nothing.
+- **Set MOTD**: posts the total raised, the goal and the top donor to the guild message of the day. You confirm first, and you need permission to edit the MOTD.
+- **Settings**: opens the Options page.
+
+The buttons in the top bar:
+
+- **+** starts a new campaign: name, goal in gold (required) and an optional note, then **Publish event**. The old campaign and its ledger are archived first.
+- **−** ends the active campaign without starting a new one. It is archived and cleared for the whole guild.
+- **Refresh** reloads the current page.
+
+### Options page
+
+**Esc → Options → AddOns → Fundraiser** shows:
+
+- **Disable notifications**: the member switch described above.
+- **Status**: addon on or off, your guild, the active campaign, whether you have admin access, and how many online members have the addon.
+- **Online installs**: each online guild member with their install status and version.
+- **Defaults**: the minimum admin rank. Only admins can change it; **Apply** saves it.
+- **Open Fundraiser**: shown when your rank may manage fundraisers.
+- **Danger zone** (admins only): local clean-ups (**Reset all data**, **Clear presence**, **Clear ledger**, **Clear event**), **Broadcast reset** to tell online members to wipe their data, and **Sync campaign** to re-send the campaign and ledger to online members.
+
+| Command | What it does |
+| --- | --- |
+| `/fundraiser` | Opens or closes the window. |
+| `/fundraiser ledger` | Opens or closes the Ledger page. |
+| `/fundraiser sync` | Re-sends the campaign and ledger to online members (same as **Sync campaign**; short cooldown). |
+
+The guild bank and money-log functions are not confirmed on every Forever build yet. If import says the client does not expose the money log, add those donations by hand.
+
+## Settings
+
+Edit `fundraiser/Config.lua`, then `/reload`. Most are feature switches; leave them on unless you are testing.
+
+| Setting | Default | What it does |
 | --- | --- | --- |
-| `ENABLED` | `true` | Master feature flag |
-| `COMM` | `true` | Guild addon messages |
-| `RESET_SYNC` | `true` | Accept/send officer `RESET` wipe messages |
-| `FORCE_SYNC` | `true` | Officer **Sync campaign** button and `/fundraiser sync` (re-send event + ledger to online peers; 30 s cooldown) |
-| `REMINDER` | `true` | Donation popup (login and guild bank) |
-| `BACKUP_ONLY_OPTION` | `true` | Options **Only backup** row; sends the flag in HELLO (`false` = hidden, ignored) |
-| `BACKUP_ONLY_DEFAULT` | `false` | File default for Only backup when SavedVariables are not restored |
-| `ADMIN_UI` | `true` | Main window |
-| `FLAT_UI` | `true` | Flat dark window with a title bar (`false` = Blizzard frame template) |
-| `MINIMAP_BUTTON` | `true` | Minimap button that toggles the window (position saved in SavedVariables) |
-| `LEDGER` | `true` | Ledger recording + officer ledger UI |
-| `LOGIN_RESYNC` | `true` | Keep asking the guild for the campaign + ledger after login (retries at 15 s / 45 s even with a campaign) |
-| `AUDIT` / `AUDIT_MAX` | `true` / `500` | Local audit log page (campaigns, resets, settings, sync, MOTD; not ledger rows) |
-| `LEDGER_CRUD` | `true` | Officer **Edit** / **Delete** of a selected ledger row (needs `LEDGER`) |
-| `LEDGER_AUTO_REFRESH` | `true` | Redraw the open ledger page when a row arrives |
-| `GUILDBANK` | `true` | Record your own guild vault gold deposits (needs `LEDGER`) |
-| `LEADERBOARD_EXCLUDED_RANK` | `0` | Donations from this guild rank index (0 = Guild Master) count towards the total but not as top contributor; `nil` counts everyone |
-| `DEBUG` | `true` | Solo sim: `/fundraiser debug ...` (not in Options) |
-| `REMINDER_BASE_INTERVAL` | `86400` | Base popup interval in seconds (fixed; gets rarer with the donor's share of the goal) |
-| `DEFAULT_MIN_ADMIN_RANK` | `99` | Global admin gate: rank <= this (Options overlay). 99 = everyone is admin until an officer lowers it |
-| `PRESENCE_STALE` | `600` | HELLO freshness for install presence |
-| `SLASH_COMMAND` | `"/fundraiser"` | Slash command |
+| `ENABLED` | `true` | Master switch: commands, window, sync and popup. |
+| `COMM` | `true` | Send and receive guild addon messages. |
+| `RESET_SYNC` | `true` | Allow officers to broadcast and receive resets. |
+| `FORCE_SYNC` | `true` | **Sync campaign** button and `/fundraiser sync`. |
+| `REMINDER` | `true` | The donation popup. |
+| `TOOLTIP_TITLE` | `true` | Donor titles on guild members' tooltips. |
+| `BACKUP_ONLY_OPTION` | `true` | The **Disable notifications** switch. `false` hides it and ignores the saved choice. |
+| `BACKUP_ONLY_DEFAULT` | `false` | Starting value of that switch before you change it. |
+| `DEFAULTS_ADMIN_ONLY` | `true` | Only admins can change the Defaults in Options. |
+| `ADMIN_UI` | `true` | The officer window. |
+| `FLAT_UI` | `true` | Flat dark window style. `false` uses the Blizzard frame. |
+| `MINIMAP_BUTTON` | `true` | The minimap button. |
+| `END_EVENT` | `true` | The **−** (end campaign) button. |
+| `LEDGER` | `true` | Record donations and show the ledger. |
+| `LEDGER_CRUD` | `true` | **Edit** and **Delete** on ledger rows. |
+| `LEDGER_AUTO_REFRESH` | `true` | Redraw the open Ledger page when a new row arrives. |
+| `GUILDBANK` | `true` | Record your own guild bank gold deposits. |
+| `CLEANUP_ENABLED` | `true` | The **Remove duplicates** button. |
+| `LOGIN_RESYNC` | `true` | Keep asking the guild for the campaign and ledger for a while after login. |
+| `AUDIT` | `true` | The Audit log page. |
+| `AUDIT_MAX` | `500` | Most audit entries kept. |
+| `LEADERBOARD_EXCLUDED_RANK` | `0` | Donations from this rank (0 = Guild Master) count towards the total but not as top donor. `nil` counts everyone. |
+| `REMINDER_BASE_INTERVAL` | `86400` | Base popup interval in seconds (one day). |
+| `REMINDER_REQUIRE_GUILD_MATCH` | `true` | Only show the popup on characters in the campaign's guild. |
+| `SYNC_REQUIRE_GUILD_MATCH` | `true` | Only sync with the guild the stored campaign belongs to. |
+| `DEFAULT_MIN_ADMIN_RANK` | `99` | Starting minimum admin rank. Options can change it. |
+| `PRESENCE_STALE` | `600` | Seconds before an install counts as stale in Online installs. |
+| `DEBUG` | `true` | Solo test commands, see [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md). |
+| `COMM_PREFIX` | `"Fundraiser"` | Addon message prefix. |
+| `SAVED_VARIABLE` | `"FundraiserDB"` | Name of the saved data table. |
+| `ADDON_NAME` | `"Fundraiser"` | Name of the Options page. |
+| `SLASH_COMMAND` | `"/fundraiser"` | The slash command to register. |
+| `VERSION` | `"1.3.1"` | Version shown in Options and sent to the guild. The packaged TOC gets its version from `@project-version@`. |
 
-After changing `Config.lua` flags, `/reload`.
+Your campaign, ledger, settings, audit log and minimap position are saved in the `FundraiserDB` SavedVariables. Settings you change in Options (the admin rank and Disable notifications) override the `Config.lua` defaults.
 
-The guild bank API names are unverified on Forever; see [`MEMORIES.md`](../MEMORIES.md) in the parent repo.
+## Development
 
-## Docs
+### Tests
 
-| Doc | Topic |
-| --- | --- |
-| [`docs/SYNC.md`](docs/SYNC.md) | Thin sync, ledger merge, trust model |
-| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Addon terms: domain, modules, flags, protocol |
-| [`docs/CURSEFORGE.md`](docs/CURSEFORGE.md) | Store description |
-| [`docs/RELEASE.md`](docs/RELEASE.md) | Packager / GitHub Release |
-
-## Tests
-
-Pure Lua scenarios use **Given / When / Then** comments (no WoW client). Run every `tests/test_*.lua`, for example:
+Pure Lua tests written as Given / When / Then scenarios; no game client needed. You need `lua` on your PATH. From the repo root:
 
 ```bash
-lua tests/test_domain.lua
-lua tests/test_guildbank_kind.lua
-lua tests/test_guildbank_record.lua
-lua tests/test_guildbank_import.lua
-lua tests/test_popup_frequency.lua
+for f in tests/test_*.lua; do lua "$f"; done
 ```
+
+### Install locally
+
+```bash
+./scripts/publish-local.sh
+```
+
+```powershell
+.\scripts\publish-local.ps1
+```
+
+This copies the addon into your Forever AddOns folder. Override the target with `--destination` / `-Destination`, the `FUNDRAISER_FOREVER_ADDONS` environment variable, or `scripts/forever-addons.path`. Then `/reload` in game.
+
+### Debugging alone
+
+With `DEBUG` on, `/fundraiser debug ...` fakes guild messages, ranks and the popup so you can test without other players. The full list is in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+
+### Release
+
+```bash
+./scripts/release.sh --dry-run
+```
+
+```powershell
+.\scripts\release.ps1 -DryRun
+```
+
+See [`docs/RELEASE.md`](docs/RELEASE.md).
+
+### Docs
+
+| Doc | Contents |
+| --- | --- |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Solo debug commands |
+| [`docs/SYNC.md`](docs/SYNC.md) | Guild sync, ledger merge and trust model |
+| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Addon-specific terms |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | Packaging and release to CurseForge / GitHub |
+| [`docs/CURSEFORGE.md`](docs/CURSEFORGE.md) | Store description for CurseForge / Wago |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release history |
 
 ## License
 
