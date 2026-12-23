@@ -61,7 +61,7 @@ Core.lua
 ```
 
 - Load order: **Config -> Locale -> (DB/Data) -> Core -> UI**.
-- `## SavedVariables` is allowed for user settings and state; flags and constants stay in `Config`, and critical logic gets a Lua fallback for missing SV.
+- `## SavedVariables` is allowed for user settings and state; flags and constants stay in `Config`, and critical logic gets a Lua fallback for missing SV. **Assign the global** in the init code (`MyDB = Ensure(MyDB)`); a table that is built but not assigned saves as `nil`. Account-wide SV: key per-character data `Name-Realm`.
 - Add `X-Curse-Project-ID` / `X-Wago-ID` only once the projects exist.
 
 ## Config

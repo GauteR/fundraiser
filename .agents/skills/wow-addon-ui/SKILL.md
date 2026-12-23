@@ -12,6 +12,8 @@ description: >-
 
 Self-contained patterns for Forever (Interface `16001`, Retail-like API on a Classic-based client).
 
+Before hooking Blizzard frames (Professions window, bank, guild bank), read [`forever-api-notes.md`](forever-api-notes.md): the verified frame names, events and layout traps for Forever.
+
 ## Main window
 
 1. `CreateFrame("Frame", "AddonNameFrame", UIParent, "BasicFrameTemplateWithInset")`
@@ -71,6 +73,8 @@ Settings.RegisterAddOnCategory(category)
 - Retail-only Settings APIs without `pcall` / a canvas fallback
 - Unicode in UI text (`→`, `—`, ...): Forever fonts often render an empty box — use ASCII (`->`, `-`)
 - Existence checks with a colon: `Addon:Fn and ...` is a syntax error; use `Addon.Fn and ...`
+- Appending text to a Blizzard row label: fixed-width labels truncate and clip it; draw your own `FontString`
+- Anchoring your own text under a frame that other addons also anchor to (for example Auctionator under the Professions reagents) without joining their layout list; see the notes
 - Hooking OnHide of sub-frames that fire on tab switches when you only mean "window closed"
 
 ## Slash
@@ -86,4 +90,5 @@ Settings.RegisterAddOnCategory(category)
 - [ ] Locale lookup everywhere, no hardcoded UI strings in Window/Options
 - [ ] Frame names unique and predictable (`AddonNameFrame`, ...)
 - [ ] Options use the Settings row style (scroll, sections, rows, tooltips where needed)
-- [ ] ASCII-only UI text
+- [ ] ASCII-only UI text, including separators (` | `, not a middle dot)
+- [ ] Added text checked on a truncated/long label and next to other addons' frames (Auctionator)

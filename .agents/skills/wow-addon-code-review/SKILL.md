@@ -68,6 +68,11 @@ Severity:
 - [ ] `.pkgmeta` ignores docs/tests/reports/scripts; `LICENSE` and the changelog are handled as intended
 - [ ] No secrets (`.env`, API tokens) in the diff
 - [ ] Pure Lua tests updated when logic changes
+- [ ] SavedVariables global is **assigned** (`MyDB = Ensure(MyDB)`), not only built; read the saved `WTF` file once to confirm it is not `nil`
+- [ ] Event names verified for Forever (Retail names such as `GUILD_BANK_UPDATE` raise a Lua error); unverified names go through `pcall(frame.RegisterEvent, ...)`
+- [ ] No snapshot of bags/bank at logout or on an unreadable read (0 slots keeps the old data)
+- [ ] Hooks on Blizzard frames use the Forever structure, not retail/classic assumptions; text is not appended to truncating labels; coordination with other addons' anchors (see `wow-addon-ui/forever-api-notes.md`)
+- [ ] No debug/trace subcommands or print-on-load left behind
 
 ## After findings
 
