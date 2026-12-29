@@ -24,8 +24,6 @@ Fundraiser.Config = {
   -- rank); others see them read-only. Personal choices stay open to everyone.
   DEFAULTS_ADMIN_ONLY = true,
   ADMIN_UI = true,
-  -- Flat dark window (title bar, 1 px border) instead of the Blizzard BasicFrameTemplateWithInset.
-  FLAT_UI = true,
   -- Minimap button that toggles the window (drag to move; position saved in FundraiserDB).
   MINIMAP_BUTTON = true,
   -- Admin window: end active campaign (archive + guild wipe) without publishing a new event.
@@ -54,7 +52,7 @@ Fundraiser.Config = {
   DEBUG = true,
 
   ADDON_NAME = "Fundraiser",
-  VERSION = "1.3.2",
+  VERSION = "1.4.0",
   SLASH_COMMAND = "/fundraiser",
 
   -- Addon message prefix (max 16 characters on Classic-era clients).

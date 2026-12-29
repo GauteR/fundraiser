@@ -1,4 +1,4 @@
-﻿# Fundraiser
+ï»¿# Fundraiser
 
 Helps your guild raise gold for its events in **World of Warcraft: Forever**. Officers set a goal, members donate gold to the guild bank, and every install keeps a shared record of who gave what.
 
@@ -16,14 +16,14 @@ Helps your guild raise gold for its events in **World of Warcraft: Forever**. Of
 2. Restart the game, or log out and back in. After later updates, `/reload` is enough.
 3. Enable **Fundraiser** in the character addon list if it is off.
 
-No other addons are needed. The more guild members run it, the better the ledger stays in sync.
+**Blazon** is required: install it from CurseForge (it is a separate addon) before you enable Fundraiser. The more guild members run Fundraiser, the better the ledger stays in sync.
 
 ## For members
 
 - **Donate**: put gold in the guild bank. That's it. The addon records your deposit and tells the guild.
 - **The popup** appears after you log in and when you open the guild bank, while a campaign is running. It shows what is left of the goal, what you have given and your title. Click it to close it.
 - **How often**: by default once a day. Once you have given 1% of the goal it shows every 3 days, from 5% every 10 days, and from 10% not at all.
-- **Turn it off**: tick **Disable notifications** under **Esc → Options → AddOns → Fundraiser**, or type `/fundraiser backup`. Your donations still count, and officers see you as a backup install.
+- **Turn it off**: tick **Disable notifications** under **Esc â†’ Options â†’ AddOns â†’ Fundraiser**, or type `/fundraiser backup`. Your donations still count, and officers see you as a backup install.
 - **Your title** shows at the end of the guild line when someone hovers you. You always see your own; officers see everyone's.
 
 | Command | What it does |
@@ -56,12 +56,12 @@ The left menu has:
 The buttons in the top bar:
 
 - **+** starts a new campaign: name, goal in gold (required) and an optional note, then **Publish event**. The old campaign and its ledger are archived first.
-- **−** ends the active campaign without starting a new one. It is archived and cleared for the whole guild.
+- **âˆ’** ends the active campaign without starting a new one. It is archived and cleared for the whole guild.
 - **Refresh** reloads the current page.
 
 ### Options page
 
-**Esc → Options → AddOns → Fundraiser** shows:
+**Esc â†’ Options â†’ AddOns â†’ Fundraiser** shows:
 
 - **Disable notifications**: the member switch described above.
 - **Status**: addon on or off, your guild, the active campaign, whether you have admin access, and how many online members have the addon.
@@ -94,9 +94,8 @@ Edit `fundraiser/Config.lua`, then `/reload`. Most are feature switches; leave t
 | `BACKUP_ONLY_DEFAULT` | `false` | Starting value of that switch before you change it. |
 | `DEFAULTS_ADMIN_ONLY` | `true` | Only admins can change the Defaults in Options. |
 | `ADMIN_UI` | `true` | The officer window. |
-| `FLAT_UI` | `true` | Flat dark window style. `false` uses the Blizzard frame. |
 | `MINIMAP_BUTTON` | `true` | The minimap button. |
-| `END_EVENT` | `true` | The **−** (end campaign) button. |
+| `END_EVENT` | `true` | The **âˆ’** (end campaign) button. |
 | `LEDGER` | `true` | Record donations and show the ledger. |
 | `LEDGER_CRUD` | `true` | **Edit** and **Delete** on ledger rows. |
 | `LEDGER_AUTO_REFRESH` | `true` | Redraw the open Ledger page when a new row arrives. |
@@ -130,6 +129,8 @@ Pure Lua tests written as Given / When / Then scenarios; no game client needed. 
 for f in tests/test_*.lua; do lua "$f"; done
 ```
 
+The UI tests load [Blazon](https://github.com/GauteR/blazon). They find it next to this repo (`../blazon/blazon`) or through the `BLAZON_PATH` environment variable (the Blazon addon folder).
+
 ### Install locally
 
 ```bash
@@ -140,7 +141,7 @@ for f in tests/test_*.lua; do lua "$f"; done
 .\scripts\publish-local.ps1
 ```
 
-This copies the addon into your Forever AddOns folder. Override the target with `--destination` / `-Destination`, the `FUNDRAISER_FOREVER_ADDONS` environment variable, or `scripts/forever-addons.path`. Then `/reload` in game.
+This copies the addon into your Forever AddOns folder (install Blazon there too; the script warns when it is missing). Override the target with `--destination` / `-Destination`, the `FUNDRAISER_FOREVER_ADDONS` environment variable, or `scripts/forever-addons.path`. Then `/reload` in game.
 
 ### Debugging alone
 
@@ -171,4 +172,4 @@ See [`docs/RELEASE.md`](docs/RELEASE.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 GauteR
+[MIT](LICENSE) Â© 2026 GauteR

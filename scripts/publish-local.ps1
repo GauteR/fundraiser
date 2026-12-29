@@ -49,7 +49,7 @@ function Set-PublishedTocVersion {
     return
   }
   $updated = $raw.Replace("@project-version@", $Version)
-  # UTF-8 without BOM — default WriteAllText would add a BOM on Windows PowerShell 5.1.
+  # UTF-8 without BOM â€” default WriteAllText would add a BOM on Windows PowerShell 5.1.
   $utf8 = New-Object System.Text.UTF8Encoding $false
   [System.IO.File]::WriteAllText($TocPath, $updated, $utf8)
   Write-Host "    TOC Version -> $Version"
@@ -158,6 +158,9 @@ if (-not (Test-Path $addonsDir)) {
 }
 
 $target = Join-Path $addonsDir "fundraiser"
+if (-not (Test-Path (Join-Path $addonsDir "blazon\blazon.toc"))) {
+  Write-Warning "blazon is not installed in $addonsDir. Fundraiser requires it and will not load without it."
+}
 Write-Host "==> Publishing $Source"
 Write-Host "    -> $target"
 

@@ -1,4 +1,4 @@
-# Glossary — Fundraiser
+# Glossary â€” Fundraiser
 
 Addon-specific terms for Fundraiser. Scope: **World of Warcraft: Forever** (`Interface: 16001`). Generic WoW/Forever terms live in the parent collection glossary.
 
@@ -66,12 +66,13 @@ Sources: [`README.md`](../README.md), [`docs/SYNC.md`](SYNC.md), `fundraiser/Con
 
 | Term | Meaning |
 | --- | --- |
+| **Blazon** | Required library addon (`## Dependencies: blazon`) that draws the UI: windows, buttons and boxes styled with Tailwind-like classes. Fundraiser adds its palette in `UI/Lib/Theme.lua`. |
 | **Shell window** | Main window: logo band, left menu, page content on the right. `UI/Window.lua`. |
 | **Pages** | Status dashboard (default), New event form, Ledger, Target, Add donation, Settings. Access per page comes from `Domain/ShellPages.lua`. |
 | **Admin status dashboard** | Home page: event, progress percent, ledger status, daily raised chart. View model in `Domain/AdminSummary.lua`. |
 | **Ledger page** | Scrollable rows of the active event, then one summary line per archive. `UI/Ledger.lua`. Reads the local store only. |
 | **Reminder panel** | Popup anchored beside the mailbox. `UI/Reminder.lua`. |
-| **Options page** | Settings → AddOns → Fundraiser. Status, Online installs, Defaults, Danger zone. `UI/Options.lua`. |
+| **Options page** | Settings â†’ AddOns â†’ Fundraiser. Status, Online installs, Defaults, Danger zone. `UI/Options.lua`. |
 | **Online installs** | Table of peers (name / status / version) built from `HELLO` presence, stale after `PRESENCE_STALE`. |
 | **Danger zone** | Admin-only Options section: local clears and **Broadcast reset**. |
 | **Auto-open** | Window opens itself on the Target page at a vendor, or on the Ledger beside the mailbox. `UI/WindowAutoOpen.lua`. |
@@ -110,9 +111,9 @@ Sources: [`README.md`](../README.md), [`docs/SYNC.md`](SYNC.md), `fundraiser/Con
 | **TARGET_IGNORE_SYNC** | Share the ignore list over `IGNORE` messages. Default off; needs `TARGET_PREFS` and `COMM`. |
 | **TARGET_AUTO_DOCK** / **TARGET_AUTO_OPEN_VENDOR** | Dock beside the AH / open the Target page at a vendor. |
 | **AH_ASSIST** | AH and vendor actions from the Target page. |
-| **AH_DEPOSIT_IN_ADVICE** / **AH_DEPOSIT_EXPIRY_WEIGHTING** | Subtract the deposit in advice / count only deposit × expiry chance (`1 − TSM sale rate`, else `AH_EXPIRY_CHANCE`). |
+| **AH_DEPOSIT_IN_ADVICE** / **AH_DEPOSIT_EXPIRY_WEIGHTING** | Subtract the deposit in advice / count only deposit Ã— expiry chance (`1 âˆ’ TSM sale rate`, else `AH_EXPIRY_CHANCE`). |
 | **PROFIT_THRESHOLD_ENABLED** | Subtract an optional `row.costBasis` before applying the min stack value. Off by default. |
-| **DEBUG** | Solo simulation via `/fundraiser debug …`. Config only, not in Options. |
+| **DEBUG** | Solo simulation via `/fundraiser debug â€¦`. Config only, not in Options. |
 
 ---
 
@@ -125,7 +126,7 @@ Sources: [`README.md`](../README.md), [`docs/SYNC.md`](SYNC.md), `fundraiser/Con
 | **`/fundraiser ledger`** | Toggles the Ledger page. |
 | **`/fundraiser target`** | Toggles the Target page (donation target only). |
 | **`/fundraiser backup [on\|off\|status]`** | Sets or shows Only backup; no argument toggles. |
-| **`/fundraiser debug …`** | Debug helpers such as `seed`, `hello`, `event`, `ledger`, `reminder`, `member`, `officer`, `asrank`. Needs `DEBUG`. |
+| **`/fundraiser debug â€¦`** | Debug helpers such as `seed`, `hello`, `event`, `ledger`, `reminder`, `member`, `officer`, `asrank`. Needs `DEBUG`. |
 
 ---
 
@@ -165,6 +166,6 @@ Sources: [`README.md`](../README.md), [`docs/SYNC.md`](SYNC.md), `fundraiser/Con
 | Term | Meaning |
 | --- | --- |
 | **Pure Lua tests** | `tests/test_*.lua`, run with `lua tests/<file>.lua`, no WoW client. |
-| **Given / When / Then** | Scenario comment style, e.g. `-- Scenario: …`. |
+| **Given / When / Then** | Scenario comment style, e.g. `-- Scenario: â€¦`. |
 | **Synthetic names** | Examples and tests use made-up names (e.g. `Bank Alt`, `DebugDonor`). |
 | **publish-local** | `scripts/publish-local.sh` / `.ps1`: copy to the local AddOns folder, then `/reload`. |

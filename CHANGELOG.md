@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Blazon is now a required addon.** The window and buttons are drawn with Blazon (`UI/Lib` is a thin layer over it) instead of a copied-in library. Install Blazon from CurseForge, or Fundraiser will not load.
+
+### Removed
+- `Config.FLAT_UI`: the Blazon look is the only look. The Blizzard-frame window is gone.
+
 ### Fixed
 - Unit tooltip: no more error spam when hovering world objects or units whose tooltip unit is a secret value; the title is skipped for those.
 

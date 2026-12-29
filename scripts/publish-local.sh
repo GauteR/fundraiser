@@ -169,6 +169,9 @@ if [[ ! -d "$ADDONS_DIR" ]]; then
 fi
 
 TARGET="$ADDONS_DIR/fundraiser"
+if [[ ! -f "$ADDONS_DIR/blazon/blazon.toc" ]]; then
+  echo "WARNING: blazon is not installed in $ADDONS_DIR. Fundraiser requires it and will not load without it." >&2
+fi
 echo "==> Publishing $SOURCE"
 echo "    -> $TARGET"
 
