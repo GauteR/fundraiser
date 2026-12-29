@@ -14,8 +14,6 @@ local GOLD = { 1, 0.82, 0 }
 local BAR_WIDTH = 340
 local BAR_HEIGHT = 10
 -- Panel: one black, see-through plate with a thin gold frame (no fade: nothing floats outside it).
-local BG_ALPHA = 0.85
-local EDGE_ALPHA = 0.55
 
 -- Font objects derive from the game's own fonts so non-Latin glyphs keep working.
 local function makeFont(name, template, size, flags)
@@ -38,31 +36,6 @@ local function makeFont(name, template, size, flags)
   return font
 end
 
-local function addLine(f, point, relPoint, vertical)
-  local line = f:CreateTexture(nil, "BORDER")
-  if vertical then
-    line:SetWidth(1)
-    line:SetPoint("TOP" .. point, f, "TOP" .. relPoint)
-    line:SetPoint("BOTTOM" .. point, f, "BOTTOM" .. relPoint)
-  else
-    line:SetHeight(1)
-    line:SetPoint(point .. "LEFT", f, relPoint .. "LEFT")
-    line:SetPoint(point .. "RIGHT", f, relPoint .. "RIGHT")
-  end
-  line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], EDGE_ALPHA)
-  return line
-end
-
-local function setBackground(f)
-  local plate = f:CreateTexture(nil, "BACKGROUND")
-  plate:SetAllPoints()
-  plate:SetColorTexture(0, 0, 0, BG_ALPHA)
-  addLine(f, "TOP", "TOP")
-  addLine(f, "BOTTOM", "BOTTOM")
-  addLine(f, "LEFT", "LEFT", true)
-  addLine(f, "RIGHT", "RIGHT", true)
-end
-
 local function addIcon(f, texture, side)
   local icon = f:CreateTexture(nil, "ARTWORK")
   icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -83,7 +56,8 @@ function Reminder:EnsureFrame()
   local detailFont = makeFont("FundraiserPopupDetailFont", "GameFontHighlight", 13, "OUTLINE")
   local smallFont = makeFont("FundraiserPopupSmallFont", "GameFontDisableSmall", 11, "OUTLINE")
 
-  local f = CreateFrame("Frame", "FundraiserReminderFrame", UIParent)
+  -- Dark plate with a thin gold edge (a Blazon box; the frame keeps the click and fade scripts).
+  local f = Blazon.Box(UIParent, "bg-black/85 border border-[#ffd100]/55", { name = "FundraiserReminderFrame" })
   f:SetSize(WIDTH, HEIGHT)
   f:SetPoint("CENTER", UIParent, "CENTER", 0, OFFSET_Y)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -91,7 +65,6 @@ function Reminder:EnsureFrame()
   f:SetAlpha(0)
   f:Hide()
 
-  setBackground(f)
   addIcon(f, "Interface\\Icons\\INV_Misc_Coin_01", "LEFT")
   addIcon(f, "Interface\\Icons\\INV_Misc_Bag_07", "RIGHT")
 
@@ -115,11 +88,10 @@ function Reminder:EnsureFrame()
   f.body:SetWordWrap(true)
 
   -- Divider between the message (top) and the personal block (bottom).
-  local divider = f:CreateTexture(nil, "BORDER")
+  local divider = Blazon.Box(f, "bg-white/20")
   divider:SetHeight(1)
   divider:SetPoint("TOPLEFT", f, "TOPLEFT", 60, -130)
   divider:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -130)
-  divider:SetColorTexture(1, 1, 1, 0.18)
 
   -- Donor title: the rank badge, larger than the body text, in gold.
   f.rank = f:CreateFontString(nil, "ARTWORK")
@@ -133,14 +105,12 @@ function Reminder:EnsureFrame()
   f.donated:SetPoint("TOP", f.rank, "BOTTOM", 0, -3)
 
   -- Goal bar: dark track with a gold fill whose width follows the raised share.
-  f.barTrack = f:CreateTexture(nil, "ARTWORK")
+  f.barTrack = Blazon.Box(f, "bg-white/15")
   f.barTrack:SetSize(BAR_WIDTH, BAR_HEIGHT)
   f.barTrack:SetPoint("TOP", f.donated, "BOTTOM", 0, -12)
-  f.barTrack:SetColorTexture(1, 1, 1, 0.14)
-  f.barFill = f:CreateTexture(nil, "OVERLAY")
+  f.barFill = Blazon.Box(f, "bg-[#ffd100]/95")
   f.barFill:SetHeight(BAR_HEIGHT)
   f.barFill:SetPoint("LEFT", f.barTrack, "LEFT")
-  f.barFill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95)
 
   f.progress = f:CreateFontString(nil, "ARTWORK")
   f.progress:SetFontObject(detailFont)
