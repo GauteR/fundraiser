@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Blazon is now a required addon.** The window and buttons are drawn with Blazon (`UI/Lib` is a thin layer over it) instead of a copied-in library. Install Blazon from CurseForge, or Fundraiser will not load.
 - The donation popup, the goal progress bar, the chart background and the form dividers are Blazon boxes. The look stays the same.
 - The Ledger and Audit log lists scroll in a Blazon scroll area (mouse wheel, thin scroll bar that hides when everything fits) instead of the Blizzard `FauxScrollFrameTemplate`. The scroll bar cannot be dragged. The shared piece is `UI/Lib/List.lua`.
+- The Options page (Esc -> Options -> AddOns -> Fundraiser) scrolls in a Blazon scroll area, its rows and callout are Blazon boxes, the online-installs table is a Blazon list, and all buttons (Apply, Open, the Danger zone) are Blazon buttons. The check box and rank edit box stay native, since Blazon has no input widgets.
 
 ### Removed
 - `Config.FLAT_UI`: the Blazon look is the only look. The Blizzard-frame window is gone.
