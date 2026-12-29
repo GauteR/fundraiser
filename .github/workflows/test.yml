@@ -16,6 +16,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Check out blazon (required dependency, used by the UI tests)
+        uses: actions/checkout@v4
+        with:
+          repository: GauteR/blazon
+          ref: v0.5.0
+          path: blazon
+
       - name: Install Lua 5.1
         run: |
           sudo apt-get update
@@ -23,6 +30,8 @@ jobs:
 
       - name: Run all tests
         shell: bash
+        env:
+          BLAZON_PATH: ${{ github.workspace }}/blazon/blazon
         run: |
           set -euo pipefail
           shopt -s nullglob
