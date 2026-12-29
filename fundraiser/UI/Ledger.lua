@@ -204,6 +204,26 @@ local function addGrid(frame, withBottom)
   end
 end
 
+-- One table row (built on demand by the list).
+local function makeRow(content)
+  local r = CreateFrame("Frame", nil, content)
+  r:SetSize(TABLE_W, ROW_H)
+  addGrid(r, true)
+  r.time = makeCell(r, "GameFontHighlightSmall", COL_TIME_X, COL_TIME_W)
+  r.name = makeCell(r, "GameFontHighlightSmall", COL_NAME_X, COL_NAME_W)
+  r.detail = makeCell(r, "GameFontHighlightSmall", COL_DETAIL_X, COL_DETAIL_W)
+  r.amount = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  r.amount:SetPoint("RIGHT", -4, 0)
+  r.amount:SetWidth(COL_AMOUNT_W)
+  r.amount:SetJustifyH("RIGHT")
+  -- Click selects the row (Edit / Delete act on the selection).
+  r:EnableMouse(true)
+  r:SetScript("OnMouseUp", function(self)
+    Ledger:SelectItem(self.item)
+  end)
+  return r
+end
+
 -- Builds the ledger panel inside the shell window (called once from Window:Ensure).
 -- Same margins/padding as the Home page: cards at MARGIN, CARD_GAP between them, CARD_PAD inside.
 function Ledger:Attach(shell)
@@ -257,36 +277,16 @@ function Ledger:Attach(shell)
   amountHead:SetText(Fundraiser:T("LEDGER_COL_AMOUNT"))
   f.header = header
 
-  local scroll = CreateFrame("ScrollFrame", "FundraiserLedgerScroll", card, "FauxScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", LIST_X, LIST_TOP)
-  scroll:SetPoint("BOTTOMRIGHT", -34, 12)
-  scroll:SetScript("OnVerticalScroll", function(self, offset)
-    FauxScrollFrame_OnVerticalScroll(self, offset, ROW_H, function()
-      Ledger:UpdateRows()
-    end)
-  end)
-  f.scroll = scroll
-
-  f.rows = {}
-  for i = 1, ROWS do
-    local r = CreateFrame("Frame", nil, card)
-    r:SetSize(TABLE_W, ROW_H)
-    addGrid(r, true)
-    r:SetPoint("TOPLEFT", LIST_X, LIST_TOP - (i - 1) * ROW_H)
-    r.time = makeCell(r, "GameFontHighlightSmall", COL_TIME_X, COL_TIME_W)
-    r.name = makeCell(r, "GameFontHighlightSmall", COL_NAME_X, COL_NAME_W)
-    r.detail = makeCell(r, "GameFontHighlightSmall", COL_DETAIL_X, COL_DETAIL_W)
-    r.amount = r:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    r.amount:SetPoint("RIGHT", -4, 0)
-    r.amount:SetWidth(COL_AMOUNT_W)
-    r.amount:SetJustifyH("RIGHT")
-    -- Click selects the row (Edit / Delete act on the selection).
-    r:EnableMouse(true)
-    r:SetScript("OnMouseUp", function(self)
-      Ledger:SelectItem(self.item)
-    end)
-    f.rows[i] = r
-  end
+  -- Rows live in a Blazon scroll area (8 px wider than the table: room for its scroll bar).
+  f.list = Fundraiser.UI.Lib.CreateList(card, {
+    name = "FundraiserLedgerScroll",
+    rowHeight = ROW_H,
+    left = LIST_X,
+    top = LIST_TOP,
+    right = 26,
+    bottom = 12,
+    makeRow = makeRow,
+  })
 
   -- Top bar of the table card (officers), left to right: Delete, Edit, Add. Edit and Delete act on
   -- the selected row.
@@ -654,78 +654,42 @@ local function setColor(row, color)
   row.detail:SetTextColor(color[1], color[2], color[3])
 end
 
--- FauxScrollFrame_Update hides the bar when everything fits; keep it as a disabled rail instead.
-local function keepScrollBarVisible(scroll, scrollable)
-  local name = scroll:GetName()
-  local bar = name and _G[name .. "ScrollBar"]
-  if not bar then
-    return
-  end
-  bar:Show()
-  local up = _G[name .. "ScrollBarScrollUpButton"]
-  local down = _G[name .. "ScrollBarScrollDownButton"]
-  if up and down then
-    if scrollable then
-      up:Enable()
-      down:Enable()
-    else
-      up:Disable()
-      down:Disable()
-    end
-  end
-  local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
-  if thumb then
-    if scrollable then
-      thumb:Show()
-    else
-      thumb:Hide()
-    end
-  end
-end
-
 function Ledger:UpdateRows()
   local f = self:Ensure()
   local items = self.items or {}
-  FauxScrollFrame_Update(f.scroll, #items, ROWS, ROW_H)
-  keepScrollBarVisible(f.scroll, #items > ROWS)
-  local offset = FauxScrollFrame_GetOffset(f.scroll)
-  for i = 1, ROWS do
-    local row = f.rows[i]
-    local item = items[offset + i]
+  f.list:SetRowCount(#items)
+  for i = 1, #items do
+    local row = f.list.rows[i]
+    local item = items[i]
     row.item = item
-    if not item then
-      row:Hide()
-    else
-      row:Show()
-      if item.type == "row" then
-        -- Zebra stripes follow the item index so they stay put while scrolling.
-        if self.selectedId and item.row.id == self.selectedId then
-          row.bg:SetColorTexture(1, 0.82, 0, 0.30)
-        else
-          row.bg:SetColorTexture(1, 1, 1, (offset + i) % 2 == 0 and 0.07 or 0.02)
-        end
-        local r = item.row
-        setColor(row, { 1, 1, 1 })
-        row.time:SetText(formatDate(r.at) .. " " .. kindLabel(r.kind))
-        row.name:SetText(r.name or "?")
-        row.detail:SetText(r.detail or "")
-        row.amount:SetText(money(r.copper, 12))
-      elseif item.type == "header" then
-        row.bg:SetColorTexture(1, 0.82, 0, 0.18)
-        setColor(row, COLOR_HEADER)
-        row.time:SetText(item.text)
-        row.name:SetText("")
-        row.detail:SetText("")
-        row.amount:SetText("")
+    if item.type == "row" then
+      -- Zebra stripes follow the item index so they stay put while scrolling.
+      if self.selectedId and item.row.id == self.selectedId then
+        row.bg:SetColorTexture(1, 0.82, 0, 0.30)
       else
-        local a = item.archive
-        row.bg:SetColorTexture(0.75, 0.75, 0.55, 0.10)
-        setColor(row, COLOR_ARCHIVE)
-        row.time:SetText(formatDate(a.archivedAt))
-        row.name:SetText(Fundraiser:T("LEDGER_PREVIOUS_FMT", a.name ~= "" and a.name or "?"))
-        row.detail:SetText(Fundraiser:T("LEDGER_COUNT_FMT", a.count))
-        row.amount:SetText(money(a.total, 12))
+        row.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.07 or 0.02)
       end
+      local r = item.row
+      setColor(row, { 1, 1, 1 })
+      row.time:SetText(formatDate(r.at) .. " " .. kindLabel(r.kind))
+      row.name:SetText(r.name or "?")
+      row.detail:SetText(r.detail or "")
+      row.amount:SetText(money(r.copper, 12))
+    elseif item.type == "header" then
+      row.bg:SetColorTexture(1, 0.82, 0, 0.18)
+      setColor(row, COLOR_HEADER)
+      row.time:SetText(item.text)
+      row.name:SetText("")
+      row.detail:SetText("")
+      row.amount:SetText("")
+    else
+      local a = item.archive
+      row.bg:SetColorTexture(0.75, 0.75, 0.55, 0.10)
+      setColor(row, COLOR_ARCHIVE)
+      row.time:SetText(formatDate(a.archivedAt))
+      row.name:SetText(Fundraiser:T("LEDGER_PREVIOUS_FMT", a.name ~= "" and a.name or "?"))
+      row.detail:SetText(Fundraiser:T("LEDGER_COUNT_FMT", a.count))
+      row.amount:SetText(money(a.total, 12))
     end
   end
 end

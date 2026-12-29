@@ -64,6 +64,34 @@ local function actionLabel(action)
   return text ~= key and text or tostring(action)
 end
 
+-- One table row (built on demand by the list).
+local function makeRow(content)
+  local r = CreateFrame("Frame", nil, content)
+  r:SetSize(TABLE_W, ROW_H)
+  addGrid(r)
+  r.time = makeCell(r, "GameFontHighlightSmall", COL_TIME_X, COL_TIME_W)
+  r.actor = makeCell(r, "GameFontHighlightSmall", COL_ACTOR_X, COL_ACTOR_W)
+  r.action = makeCell(r, "GameFontHighlightSmall", COL_ACTION_X, COL_ACTION_W)
+  r.detail = makeCell(r, "GameFontHighlightSmall", COL_DETAIL_X, COL_DETAIL_W)
+  -- Full detail on hover: it is long and the cell is truncated.
+  r:EnableMouse(true)
+  r:SetScript("OnEnter", function(self)
+    if self.entry and GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(actionLabel(self.entry.action), 1, 1, 1)
+      GameTooltip:AddLine(self.entry.actor .. " - " .. formatDate(self.entry.at), 1, 0.82, 0, true)
+      GameTooltip:AddLine(self.entry.detail, 1, 1, 1, true)
+      GameTooltip:Show()
+    end
+  end)
+  r:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  return r
+end
+
 -- Builds the panel inside the shell window (called once from Window:Ensure).
 function Audit:Attach(shell)
   if self.frame then
@@ -104,44 +132,16 @@ function Audit:Attach(shell)
   makeCell(header, "GameFontNormalSmall", COL_ACTION_X, COL_ACTION_W):SetText(Fundraiser:T("AUDIT_COL_ACTION"))
   makeCell(header, "GameFontNormalSmall", COL_DETAIL_X, COL_DETAIL_W):SetText(Fundraiser:T("AUDIT_COL_DETAIL"))
 
-  local scroll = CreateFrame("ScrollFrame", "FundraiserAuditScroll", card, "FauxScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", CARD_PAD, LIST_TOP)
-  scroll:SetPoint("BOTTOMRIGHT", -34, 12)
-  scroll:SetScript("OnVerticalScroll", function(self, offset)
-    FauxScrollFrame_OnVerticalScroll(self, offset, ROW_H, function()
-      Audit:UpdateRows()
-    end)
-  end)
-  f.scroll = scroll
-
-  f.rows = {}
-  for i = 1, ROWS do
-    local r = CreateFrame("Frame", nil, card)
-    r:SetSize(TABLE_W, ROW_H)
-    addGrid(r)
-    r:SetPoint("TOPLEFT", CARD_PAD, LIST_TOP - (i - 1) * ROW_H)
-    r.time = makeCell(r, "GameFontHighlightSmall", COL_TIME_X, COL_TIME_W)
-    r.actor = makeCell(r, "GameFontHighlightSmall", COL_ACTOR_X, COL_ACTOR_W)
-    r.action = makeCell(r, "GameFontHighlightSmall", COL_ACTION_X, COL_ACTION_W)
-    r.detail = makeCell(r, "GameFontHighlightSmall", COL_DETAIL_X, COL_DETAIL_W)
-    -- Full detail on hover: it is long and the cell is truncated.
-    r:EnableMouse(true)
-    r:SetScript("OnEnter", function(self)
-      if self.entry and GameTooltip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(actionLabel(self.entry.action), 1, 1, 1)
-        GameTooltip:AddLine(self.entry.actor .. " - " .. formatDate(self.entry.at), 1, 0.82, 0, true)
-        GameTooltip:AddLine(self.entry.detail, 1, 1, 1, true)
-        GameTooltip:Show()
-      end
-    end)
-    r:SetScript("OnLeave", function()
-      if GameTooltip then
-        GameTooltip:Hide()
-      end
-    end)
-    f.rows[i] = r
-  end
+  -- Rows live in a Blazon scroll area (8 px wider than the table: room for its scroll bar).
+  f.list = Fundraiser.UI.Lib.CreateList(card, {
+    name = "FundraiserAuditScroll",
+    rowHeight = ROW_H,
+    left = CARD_PAD,
+    top = LIST_TOP,
+    right = 26,
+    bottom = 12,
+    makeRow = makeRow,
+  })
 
   self.frame = f
   return f
@@ -153,22 +153,16 @@ function Audit:UpdateRows()
     return
   end
   local items = self.items or {}
-  FauxScrollFrame_Update(f.scroll, #items, ROWS, ROW_H)
-  local offset = FauxScrollFrame_GetOffset(f.scroll)
-  for i = 1, ROWS do
-    local row = f.rows[i]
-    local e = items[offset + i]
+  f.list:SetRowCount(#items)
+  for i = 1, #items do
+    local row = f.list.rows[i]
+    local e = items[i]
     row.entry = e
-    if not e then
-      row:Hide()
-    else
-      row:Show()
-      row.bg:SetColorTexture(1, 1, 1, (offset + i) % 2 == 0 and 0.07 or 0.02)
-      row.time:SetText(formatDate(e.at))
-      row.actor:SetText(e.actor ~= "" and e.actor or "?")
-      row.action:SetText(actionLabel(e.action))
-      row.detail:SetText(e.detail)
-    end
+    row.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.07 or 0.02)
+    row.time:SetText(formatDate(e.at))
+    row.actor:SetText(e.actor ~= "" and e.actor or "?")
+    row.action:SetText(actionLabel(e.action))
+    row.detail:SetText(e.detail)
   end
 end
 
