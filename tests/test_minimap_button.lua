@@ -3,6 +3,8 @@
 local root = arg and arg[0] and arg[0]:match("(.+)[/\\]") or "."
 local repo = root .. "/.."
 
+local blazon = dofile(root .. "/_load.lua").new(arg[0])
+blazon.load_blazon()
 dofile(repo .. "/fundraiser/UI/Lib/Theme.lua")
 dofile(repo .. "/fundraiser/UI/MinimapButton.lua")
 dofile(repo .. "/fundraiser/Adapters/Store.lua")
@@ -69,11 +71,10 @@ do
   assert_eq(FundraiserDB.minimapAngle, 135, "angle lives in FundraiserDB")
 end
 
--- Scenario: theme palette has RGBA fills and a border colour for the flat window and cards
+-- Scenario: the theme extends Blazon with the Fundraiser palette and keeps the text colours
 do
-  assert_eq(#Theme.PANEL_BG, 4, "panel fill has alpha")
-  assert_eq(#Theme.CARD_BG, 4, "card fill has alpha")
-  assert_eq(#Theme.BORDER, 4, "border has alpha")
+  assert_eq(Theme.PANEL:find("bg-fundraiser-panel", 1, true) ~= nil, true, "panel look uses the Fundraiser panel colour")
+  assert_eq(Theme.CARD:find("bg-fundraiser-card", 1, true) ~= nil, true, "card look uses the Fundraiser card colour")
   assert_eq(Theme.GOLD[1], 1, "gold is the Blizzard title gold (red)")
 end
 

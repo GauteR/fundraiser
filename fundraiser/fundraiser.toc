@@ -5,6 +5,7 @@
 ## Version: @project-version@
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\fundraiser\Media\logo.tga
+## Dependencies: blazon
 ## SavedVariables: FundraiserDB
 
 Config.lua

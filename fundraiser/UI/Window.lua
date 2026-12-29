@@ -85,40 +85,9 @@ local function confirmAction(dialogKey, textKey, onAccept)
   onAccept()
 end
 
-local function flatUi()
-  local cfg = Fundraiser.Config
-  return cfg and cfg.FLAT_UI and Fundraiser.UI.Lib and Fundraiser.UI.Lib.CreateWindow ~= nil
-end
-
-local function applyCardBackdrop(frame)
-  if flatUi() then
-    local Lib = Fundraiser.UI.Lib
-    Lib.ApplyPanelStyle(frame, Lib.Theme.CARD_BG, Lib.Theme.BORDER)
-    return
-  end
-  if frame.SetBackdrop then
-    frame:SetBackdrop({
-      bgFile = "Interface\\Buttons\\WHITE8x8",
-      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-      tile = true,
-      tileSize = 8,
-      edgeSize = 12,
-      insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    frame:SetBackdropColor(0.08, 0.08, 0.1, 0.85)
-    frame:SetBackdropBorderColor(0.4, 0.4, 0.45, 0.9)
-  else
-    local bg = frame:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.08, 0.08, 0.1, 0.85)
-  end
-end
-
 local function makeCard(parent, name, width, height)
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  local card = CreateFrame("Frame", name, parent, template)
+  local card = Blazon.Box(parent, Fundraiser.UI.Lib.Theme.CARD, { name = name })
   card:SetSize(width, height)
-  applyCardBackdrop(card)
   local title = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
   title:SetPoint("TOPLEFT", 10, -8)
   title:SetJustifyH("LEFT")
@@ -132,7 +101,7 @@ Window.MakeCard = makeCard
 -- Size of the small icon buttons in the top bar (+, -, refresh).
 local CARD_ACTION_BTN_SIZE = 24
 
--- Flat button (or the Blizzard template when FLAT_UI is off), see UI/Lib/Button.lua.
+-- Blazon button, see UI/Lib/Button.lua.
 local function makeButton(parent, opts)
   return Fundraiser.UI.Lib.Button(parent, opts)
 end
@@ -165,19 +134,13 @@ function Window:Ensure()
     return self.frame
   end
 
-  local flat = flatUi()
-  local f
-  if flat then
-    -- Flat window: registers itself for Escape (UISpecialFrames) and draws its own title bar.
-    f = Fundraiser.UI.Lib.CreateWindow({
-      name = "FundraiserFrame",
-      title = Fundraiser:T("WINDOW_TITLE"),
-      width = SHELL_W,
-      height = SHELL_H,
-    })
-  else
-    f = CreateFrame("Frame", "FundraiserFrame", UIParent, "BasicFrameTemplateWithInset")
-  end
+  -- Blazon window: registers itself for Escape (UISpecialFrames) and draws its own title bar.
+  local f = Fundraiser.UI.Lib.CreateWindow({
+    name = "FundraiserFrame",
+    title = Fundraiser:T("WINDOW_TITLE"),
+    width = SHELL_W,
+    height = SHELL_H,
+  })
   f:SetSize(SHELL_W, SHELL_H)
   f:SetFrameStrata("DIALOG")
   if f.SetToplevel then
@@ -195,12 +158,6 @@ function Window:Ensure()
     Window.userMoved = true
   end)
   f:Hide()
-  if f.TitleText then
-    f.TitleText:SetText(Fundraiser:T("WINDOW_TITLE"))
-  end
-  if not flat then
-    tinsert(UISpecialFrames, "FundraiserFrame")
-  end
 
   -- Status dashboard (default).
   self:BuildShell(f)
