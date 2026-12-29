@@ -10,15 +10,23 @@ description: >-
 
 # WoW Forever addon scaffold
 
-Self-contained: everything needed to create a new addon is below. If the workspace already has a reference addon, mirror its conventions where they differ.
+Self-contained: everything needed to create a new addon is below. Existing addons (e.g. `snippets`) are examples, not templates: scaffold what this addon needs, not everything the first one had.
+
+## Choose a profile
+
+| Profile | For | Includes | Drops |
+| --- | --- | --- | --- |
+| **Full** | An addon players use directly (slash command, window, options) | Everything below | Nothing |
+| **Library** | A shared dependency with no user-facing surface (e.g. a UI toolkit) | Nested folder + TOC, `Config.lua` (`ENABLED`, `VERSION`, feature flags), a namespace file, modules, `.pkgmeta`, `.luarc.json`, `tests/`, `scripts/publish-local.*`, `README.md`, `docs/GLOSSARY.md`, `CHANGELOG.md`, `LICENSE`, and an API doc (e.g. `docs/API.md`) | Slash command, `Locale/`, Options page, `docs/CURSEFORGE.md` and the release scripts until the first release |
+
+Fixed for every profile: MIT `LICENSE`, `README.md`, `CHANGELOG.md`, `docs/GLOSSARY.md`, the nested addon folder with a TOC, `.pkgmeta`, pure-Lua tests and `publish-local`. Sections below marked *(full)* apply to the full profile only. Ask for the profile when it is not obvious; state it in the PR.
 
 ## Before you start
 
-1. Confirm the addon name (lowercase folder, e.g. `myaddon`), display title, slash command and copyright holder.
-2. Check whether a reference addon exists in the workspace; if so, match its style.
-3. Create the work in an isolated git worktree/branch if the workspace uses that convention.
+1. Confirm the addon name (lowercase folder, e.g. `myaddon`), display title, profile, copyright holder and (full profile) slash command.
+2. Create the work in an isolated git worktree/branch if the workspace uses that convention.
 
-## Target structure
+## Target structure (full profile; see "Choose a profile" for what a library drops)
 
 ```
 <addon>/                      # VCS root of the project
@@ -73,7 +81,7 @@ MyAddon.Config = {
   ENABLED = true,  -- feature flag: false = no slash/UI
   ADDON_NAME = "MyAddon",
   VERSION = "0.1.0",
-  SLASH_COMMAND = "/myaddon",
+  SLASH_COMMAND = "/myaddon",  -- full profile only
 }
 ```
 
@@ -81,19 +89,21 @@ Flags and constants live in Lua; user values may live in SavedVariables. Put new
 
 ## Core minimum
 
-- `MyAddon = MyAddon or {}`
-- Slash: `SLASH_MYADDON1 = Config.SLASH_COMMAND` + `SlashCmdList`; register only when `Config.ENABLED`
+- `MyAddon = MyAddon or {}` (a library exposes its public API on this global and documents it)
+- *(full)* Slash: `SLASH_MYADDON1 = Config.SLASH_COMMAND` + `SlashCmdList`; register only when `Config.ENABLED`
 - `PLAYER_LOGIN` (or equivalent) for init that needs units/API
 - Chat output via `DEFAULT_CHAT_FRAME:AddMessage` with a locale prefix
 - Respect `InCombatLockdown()` before touching macros or secure UI
 
-## Locale
+## Locale *(full)*
+
+A library with no user-facing text skips this. If it ever shows text, add it then.
 
 - Strings in `Locale/enUS.lua` (`MyAddon.L = { ... }`), keys `UPPER_SNAKE`
 - `function MyAddon:T(key, ...)` with `string.format` when arguments are given
 - ASCII only in UI text (`->`, `-`); Forever fonts often lack Unicode glyphs
 
-## Options (Settings -> AddOns)
+## Options (Settings -> AddOns) *(full)*
 
 Build the Options page with the `wow-addon-ui` skill: a Blizzard-Settings-style canvas page (scroll, sections, rows, tooltips), not a bare "about" panel. Load that skill when you reach this step.
 
@@ -135,7 +145,7 @@ enable-nolib-creation: no
 ## Required project docs
 
 - `README.md` — purpose, install, usage, config, docs table, publish/release, tests; ends with `## License` pointing at `LICENSE`
-- `docs/CURSEFORGE.md` — HTML comment with paste instructions, then `---`, then the store markdown
+- `docs/CURSEFORGE.md` — only when published to CurseForge/Wago: HTML comment with paste instructions, then `---`, then the store markdown
 - `docs/GLOSSARY.md` — addon-specific terms only (see below); linked from the README docs table
 - `LICENSE` — standard MIT text, `Copyright (c) <year> <holder>`; never put it in `.pkgmeta` `ignore`
 - `CHANGELOG.md` — Keep a Changelog with `## [Unreleased]`; the CurseForge webhook reads it from the repo root
@@ -154,7 +164,7 @@ Create it at scaffold time and keep it current as the addon grows (add terms in 
 
 ## Publish and release scripts
 
-Behavior of `publish-local`, the release wrappers, tagging and tokens is defined in the `wow-addon-publish-release` skill; load it and create the scripts to that spec. Scaffold-only requirements:
+Behavior of `publish-local`, the release wrappers, tagging and tokens is defined in the `wow-addon-publish-release` skill; load it and create the scripts to that spec. A library profile creates only `publish-local` at scaffold time and adds the release scripts, `.release/`, `docs/RELEASE.md` and `docs/CURSEFORGE.md` before its first release. Scaffold-only requirements:
 
 - Create both `.sh` and `.ps1` for publish-local and release (Git Bash is the primary Windows shell; `.sh` is not optional).
 - Vendor `.release/release.sh` from BigWigsMods/packager (pin a version, e.g. v2.7.0) + `.env.example`.
@@ -163,6 +173,6 @@ Behavior of `publish-local`, the release wrappers, tagging and tokens is defined
 
 ## After scaffold
 
-- Verify all required docs exist (README, CURSEFORGE, GLOSSARY, LICENSE, CHANGELOG)
+- Verify the docs required by the profile exist (README, GLOSSARY, LICENSE, CHANGELOG; CURSEFORGE when published)
 - Add the new repo to any parent index/README that lists addons
-- Run the tests and a dry-run release
+- Run the tests (and a dry-run release once release scripts exist)
