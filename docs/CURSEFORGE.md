@@ -3,7 +3,7 @@
 
   How to use:
   1. Copy everything below the horizontal rule.
-  2. CurseForge → project → Description → Markdown mode → paste → Save.
+  2. CurseForge â†’ project â†’ Description â†’ Markdown mode â†’ paste â†’ Save.
   Do not ship this file inside the AddOns zip.
 -->
 
@@ -21,6 +21,7 @@ Officers publish a shared campaign. Members see a centered popup at login and wh
 - Publish a fundraiser event (name, required goal in gold, optional note); end an active campaign (archive + guild wipe) without publishing a replacement
 - **Guild vault donations are recorded automatically** for every member with the addon, even with notifications off. Officers can import the guild money log to add members without the addon, and add donations by hand
 - **Donation popup**: centered and transparent, with icons and large fonts, shown after login and at the guild bank, with what remains until the goal and what you have donated, plus a silly title for how much you have given. It gets rarer the more you have given. An **Only backup** option in Settings turns it off for members who just want to help with backup (officers see them as Only backup)
+- Requires the **Blazon** library addon (MIT; install it from CurseForge)
 - Flat dark window with the Fundraiser logo, plus a draggable minimap button to open it
 - One window with a left menu (Home / Ledger / Settings) and top-bar buttons. Ledger page (`/fundraiser ledger`): scrollable donation rows, total, previous campaigns as summary lines, and a **Set MOTD** menu entry for the guild message (raised vs goal + top contributor). It updates by itself as donations arrive. Officers can click a row to **Edit** or **Delete** it; the change is shared with the guild. An **Audit log** page lists campaign changes, resets, settings changes, syncs and MOTD changes on your character
 - Settings -> AddOns -> Fundraiser: status, online installs, global min admin rank (admins only; read-only for other members); admin Danger zone for cleanup / broadcast reset
@@ -45,4 +46,4 @@ Officers publish a shared campaign. Members see a centered popup at login and wh
 
 ## Slash
 
-`/fundraiser` — open the admin window · `/fundraiser status` — enabled flag · `/fundraiser ledger` — ledger page · `/fundraiser backup [on|off|status]` — toggle **Only backup** (no argument toggles) · `/fundraiser sync` — officers: re-send the campaign to online members
+`/fundraiser` â€” open the admin window Â· `/fundraiser status` â€” enabled flag Â· `/fundraiser ledger` â€” ledger page Â· `/fundraiser backup [on|off|status]` â€” toggle **Only backup** (no argument toggles) Â· `/fundraiser sync` â€” officers: re-send the campaign to online members
