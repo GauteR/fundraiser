@@ -8,14 +8,19 @@ local Lib = Fundraiser.UI.Lib or {}
 Fundraiser.UI.Lib = Lib
 
 --- Create the list. opts: name, rowHeight, left, top (offsets from the parent's TOPLEFT, top is
---- negative), right, bottom (insets from the parent's BOTTOMRIGHT, as positive numbers),
+--- negative) and either right, bottom (insets from the parent's BOTTOMRIGHT, positive numbers)
+--- or a fixed width and height,
 --- makeRow(content, index) -> row frame (the list sizes and places it).
 --- Returns the scroll box with list.rows and :SetRowCount(n): builds missing rows, shows rows
 --- 1..n, hides the rest and sets the scroll height. The caller fills the rows afterwards.
 function Lib.CreateList(parent, opts)
   local list = Blazon.Scroll(parent, "bg-transparent", { name = opts.name, step = opts.rowHeight * 3 })
   list:SetPoint("TOPLEFT", parent, "TOPLEFT", opts.left, opts.top)
-  list:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -opts.right, opts.bottom)
+  if opts.width then
+    list:SetSize(opts.width, opts.height)
+  else
+    list:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -opts.right, opts.bottom)
+  end
   list.rows = {}
 
   function list:SetRowCount(count)

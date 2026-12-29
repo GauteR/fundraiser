@@ -78,16 +78,10 @@ local function StatusLocaleKey(status)
   return "OPTIONS_INSTALL_STATUS_MISSING"
 end
 
-local function EnsureInstallRow(panel, index)
-  panel.installRows = panel.installRows or {}
-  local row = panel.installRows[index]
-  if row then
-    return row
-  end
-  local parent = panel.installContent
-  row = CreateFrame("Frame", nil, parent)
+-- One row of the install table (built on demand by the list).
+local function MakeInstallRow(parent, index)
+  local row = CreateFrame("Frame", nil, parent)
   row:SetSize(CONTENT_WIDTH - 40, ROW_HEIGHT)
-  row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -((index - 1) * ROW_HEIGHT))
 
   -- Subtle highlight bar like Settings list rows.
   row.bg = row:CreateTexture(nil, "BACKGROUND")
@@ -108,21 +102,19 @@ local function EnsureInstallRow(panel, index)
   row.versionFS:SetPoint("LEFT", row, "LEFT", COL_VERSION_X, 0)
   row.versionFS:SetWidth(120)
   row.versionFS:SetJustifyH("LEFT")
-
-  panel.installRows[index] = row
   return row
 end
 
 local function RefreshInstallTable(panel, rows)
-  if not panel or not panel.installContent then
+  if not panel or not panel.installList then
     return
   end
   rows = rows or {}
   local n = math.min(#rows, MAX_INSTALL_ROWS)
+  panel.installList:SetRowCount(n)
   for i = 1, n do
     local data = rows[i]
-    local row = EnsureInstallRow(panel, i)
-    row:Show()
+    local row = panel.installList.rows[i]
     row.nameFS:SetText(data.name or "?")
     row.statusFS:SetText(Fundraiser:T(StatusLocaleKey(data.status)))
     local ver = data.version
@@ -130,13 +122,6 @@ local function RefreshInstallTable(panel, rows)
       ver = Fundraiser:T("OPTIONS_INSTALL_VERSION_UNKNOWN")
     end
     row.versionFS:SetText(ver)
-  end
-  for i = n + 1, #(panel.installRows or {}) do
-    panel.installRows[i]:Hide()
-  end
-  panel.installContent:SetHeight(math.max(n * ROW_HEIGHT, 1))
-  if panel.installScroll and panel.installScroll.UpdateScrollChildRect then
-    panel.installScroll:UpdateScrollChildRect()
   end
   if panel.installEmpty then
     if n == 0 then
@@ -326,12 +311,9 @@ local function AddSectionHeader(parent, text, y)
 end
 
 local function AddStatusRow(parent, labelText, y)
-  local row = CreateFrame("Frame", nil, parent)
+  local row = Blazon.Box(parent, "bg-fundraiser-row")
   row:SetSize(CONTENT_WIDTH - 32, 22)
   row:SetPoint("TOPLEFT", 16, y)
-  row.bg = row:CreateTexture(nil, "BACKGROUND")
-  row.bg:SetAllPoints()
-  row.bg:SetColorTexture(1, 1, 1, 0.04)
 
   local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   label:SetPoint("LEFT", 8, 0)
@@ -347,12 +329,9 @@ local function AddStatusRow(parent, labelText, y)
 end
 
 local function AddEditRow(parent, labelText, tipTitle, tipBody, nameSuffix, y)
-  local row = CreateFrame("Frame", nil, parent)
+  local row = Blazon.Box(parent, "bg-fundraiser-row")
   row:SetSize(CONTENT_WIDTH - 32, 26)
   row:SetPoint("TOPLEFT", 16, y)
-  row.bg = row:CreateTexture(nil, "BACKGROUND")
-  row.bg:SetAllPoints()
-  row.bg:SetColorTexture(1, 1, 1, 0.04)
 
   local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   label:SetPoint("LEFT", 8, 0)
@@ -372,17 +351,13 @@ end
 -- Rank is re-saved from the stored values so unapplied edits are not committed.
 local function AddCheckRow(parent, labelText, descText, tipTitle, tipBody, nameSuffix, y)
   -- Callout box (not a grid row): gold accent bar, checkbox, bold label, grey description.
-  local box = CreateFrame("Frame", nil, parent)
+  local box = Blazon.Box(parent, "bg-[#ffd100]/10")
   box:SetSize(CONTENT_WIDTH - 32, 52)
   box:SetPoint("TOPLEFT", 16, y)
-  box.bg = box:CreateTexture(nil, "BACKGROUND")
-  box.bg:SetAllPoints()
-  box.bg:SetColorTexture(1, 0.82, 0, 0.08)
-  box.accent = box:CreateTexture(nil, "BORDER")
+  box.accent = Blazon.Box(box, "bg-[#ffd100]/90")
   box.accent:SetPoint("TOPLEFT")
   box.accent:SetPoint("BOTTOMLEFT")
   box.accent:SetWidth(3)
-  box.accent:SetColorTexture(1, 0.82, 0, 0.9)
 
   local check = CreateFrame("CheckButton", "FundraiserOptions" .. nameSuffix, box, "UICheckButtonTemplate")
   check:SetSize(28, 28)
@@ -582,14 +557,13 @@ function Options:Initialize()
   end
 
   -- Outer Settings canvas; inner scroll matches Blizzard AddOns option pages.
-  local scroll = CreateFrame("ScrollFrame", "FundraiserOptionsScroll", panel, "UIPanelScrollFrameTemplate")
+  local scroll = Blazon.Scroll(panel, "bg-transparent", { name = "FundraiserOptionsScroll", step = 40 })
   scroll:SetPoint("TOPLEFT", 0, -8)
-  scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+  scroll:SetPoint("BOTTOMRIGHT", -8, 8)
   panel.mainScroll = scroll
 
-  local content = CreateFrame("Frame", "FundraiserOptionsContent", scroll)
-  content:SetSize(CONTENT_WIDTH, 900)
-  scroll:SetScrollChild(content)
+  local content = scroll.content
+  scroll:SetContentHeight(900)
   panel.content = content
 
   local y = -12
@@ -647,19 +621,19 @@ function Options:Initialize()
   colVersion:SetText(Fundraiser:T("OPTIONS_INSTALL_COL_VERSION"))
   y = y - 16
 
-  local installScroll = CreateFrame("ScrollFrame", "FundraiserOptionsInstallScroll", content, "UIPanelScrollFrameTemplate")
-  installScroll:SetPoint("TOPLEFT", 16, y)
-  installScroll:SetSize(CONTENT_WIDTH - 32, INSTALL_TABLE_HEIGHT)
-  panel.installScroll = installScroll
+  local installList = Fundraiser.UI.Lib.CreateList(content, {
+    name = "FundraiserOptionsInstallScroll",
+    rowHeight = ROW_HEIGHT,
+    left = 16,
+    top = y,
+    width = CONTENT_WIDTH - 32,
+    height = INSTALL_TABLE_HEIGHT,
+    makeRow = MakeInstallRow,
+  })
+  panel.installList = installList
 
-  local installContent = CreateFrame("Frame", "FundraiserOptionsInstallContent", installScroll)
-  installContent:SetSize(CONTENT_WIDTH - 48, 1)
-  installScroll:SetScrollChild(installContent)
-  panel.installContent = installContent
-  panel.installRows = {}
-
-  panel.installEmpty = installContent:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-  panel.installEmpty:SetPoint("TOPLEFT", installContent, "TOPLEFT", COL_NAME_X, 0)
+  panel.installEmpty = installList.content:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+  panel.installEmpty:SetPoint("TOPLEFT", installList.content, "TOPLEFT", COL_NAME_X, 0)
   panel.installEmpty:SetText(Fundraiser:T("OPTIONS_INSTALL_EMPTY"))
 
   y = y - INSTALL_TABLE_HEIGHT - 16
@@ -682,18 +656,26 @@ function Options:Initialize()
   y = y - 8
 
   -- Safe actions under Defaults: Apply for everyone; Open Fundraiser for admins.
-  local applyButton = CreateFrame("Button", "FundraiserOptionsApplyButton", content, "UIPanelButtonTemplate")
-  applyButton:SetSize(120, 24)
+  local applyButton = Fundraiser.UI.Lib.Button(content, {
+  name = "FundraiserOptionsApplyButton",
+  width = 120,
+  height = 24,
+  kind = "primary",
+  text = Fundraiser:T("OPTIONS_APPLY"),
+})
   applyButton:SetPoint("TOPLEFT", 16, y)
-  applyButton:SetText(Fundraiser:T("OPTIONS_APPLY"))
   applyButton:SetScript("OnClick", function()
     ApplySettingsFromPanel(panel)
   end)
 
-  panel.openButton = CreateFrame("Button", "FundraiserOptionsOpenButton", content, "UIPanelButtonTemplate")
-  panel.openButton:SetSize(160, 24)
+  panel.openButton = Fundraiser.UI.Lib.Button(content, {
+  name = "FundraiserOptionsOpenButton",
+  width = 160,
+  height = 24,
+  kind = "default",
+  text = Fundraiser:T("OPTIONS_OPEN"),
+})
   panel.openButton:SetPoint("LEFT", applyButton, "RIGHT", 8, 0)
-  panel.openButton:SetText(Fundraiser:T("OPTIONS_OPEN"))
   panel.openButton:SetScript("OnClick", function()
     if SettingsPanel and HideUIPanel then
       HideUIPanel(SettingsPanel)
@@ -705,8 +687,7 @@ function Options:Initialize()
   y = y - 40
 
   -- Horizontal rule separates Defaults from admin-only destructive actions.
-  local divider = content:CreateTexture(nil, "ARTWORK")
-  divider:SetColorTexture(0.5, 0.5, 0.5, 0.6)
+  local divider = Blazon.Box(content, "bg-neutral-500/60")
   divider:SetHeight(1)
   divider:SetPoint("TOPLEFT", 16, y)
   divider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -16, y)
@@ -733,10 +714,14 @@ function Options:Initialize()
   dangerHelp:SetWordWrap(true)
   dangerHelp:SetText(Fundraiser:T("OPTIONS_DANGER_HELP"))
 
-  local resetAll = CreateFrame("Button", "FundraiserOptionsResetAll", danger, "UIPanelButtonTemplate")
-  resetAll:SetSize(DANGER_BTN_W, DANGER_BTN_H)
+  local resetAll = Fundraiser.UI.Lib.Button(danger, {
+  name = "FundraiserOptionsResetAll",
+  width = DANGER_BTN_W,
+  height = DANGER_BTN_H,
+  kind = "danger",
+  text = Fundraiser:T("OPTIONS_BTN_RESET_ALL"),
+})
   resetAll:SetPoint("TOPLEFT", 0, -48)
-  resetAll:SetText(Fundraiser:T("OPTIONS_BTN_RESET_ALL"))
   AttachTooltip(resetAll, "OPTIONS_TIP_RESET_ALL_TITLE", "OPTIONS_TIP_RESET_ALL_BODY")
   resetAll:SetScript("OnClick", function()
     if not (Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi()) then
@@ -752,10 +737,14 @@ function Options:Initialize()
     end)
   end)
 
-  local clearPresence = CreateFrame("Button", "FundraiserOptionsClearPresence", danger, "UIPanelButtonTemplate")
-  clearPresence:SetSize(DANGER_BTN_W, DANGER_BTN_H)
+  local clearPresence = Fundraiser.UI.Lib.Button(danger, {
+  name = "FundraiserOptionsClearPresence",
+  width = DANGER_BTN_W,
+  height = DANGER_BTN_H,
+  kind = "danger",
+  text = Fundraiser:T("OPTIONS_BTN_CLEAR_PRESENCE"),
+})
   clearPresence:SetPoint("LEFT", resetAll, "RIGHT", DANGER_GAP, 0)
-  clearPresence:SetText(Fundraiser:T("OPTIONS_BTN_CLEAR_PRESENCE"))
   AttachTooltip(clearPresence, "OPTIONS_TIP_CLEAR_PRESENCE_TITLE", "OPTIONS_TIP_CLEAR_PRESENCE_BODY")
   clearPresence:SetScript("OnClick", function()
     if not (Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi()) then
@@ -771,10 +760,14 @@ function Options:Initialize()
     end)
   end)
 
-  local clearLedger = CreateFrame("Button", "FundraiserOptionsClearLedger", danger, "UIPanelButtonTemplate")
-  clearLedger:SetSize(DANGER_BTN_W, DANGER_BTN_H)
+  local clearLedger = Fundraiser.UI.Lib.Button(danger, {
+  name = "FundraiserOptionsClearLedger",
+  width = DANGER_BTN_W,
+  height = DANGER_BTN_H,
+  kind = "danger",
+  text = Fundraiser:T("OPTIONS_BTN_CLEAR_LEDGER"),
+})
   clearLedger:SetPoint("LEFT", clearPresence, "RIGHT", DANGER_GAP, 0)
-  clearLedger:SetText(Fundraiser:T("OPTIONS_BTN_CLEAR_LEDGER"))
   AttachTooltip(clearLedger, "OPTIONS_TIP_CLEAR_LEDGER_TITLE", "OPTIONS_TIP_CLEAR_LEDGER_BODY")
   clearLedger:SetScript("OnClick", function()
     if not (Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi()) then
@@ -790,10 +783,14 @@ function Options:Initialize()
     end)
   end)
 
-  local clearEvent = CreateFrame("Button", "FundraiserOptionsClearEvent", danger, "UIPanelButtonTemplate")
-  clearEvent:SetSize(DANGER_BTN_W, DANGER_BTN_H)
+  local clearEvent = Fundraiser.UI.Lib.Button(danger, {
+  name = "FundraiserOptionsClearEvent",
+  width = DANGER_BTN_W,
+  height = DANGER_BTN_H,
+  kind = "danger",
+  text = Fundraiser:T("OPTIONS_BTN_CLEAR_EVENT"),
+})
   clearEvent:SetPoint("TOPLEFT", resetAll, "BOTTOMLEFT", 0, -DANGER_GAP)
-  clearEvent:SetText(Fundraiser:T("OPTIONS_BTN_CLEAR_EVENT"))
   AttachTooltip(clearEvent, "OPTIONS_TIP_CLEAR_EVENT_TITLE", "OPTIONS_TIP_CLEAR_EVENT_BODY")
   clearEvent:SetScript("OnClick", function()
     if not (Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi()) then
@@ -809,10 +806,14 @@ function Options:Initialize()
     end)
   end)
 
-  local broadcastReset = CreateFrame("Button", "FundraiserOptionsBroadcastReset", danger, "UIPanelButtonTemplate")
-  broadcastReset:SetSize(DANGER_BTN_W * 2 + DANGER_GAP, DANGER_BTN_H)
+  local broadcastReset = Fundraiser.UI.Lib.Button(danger, {
+  name = "FundraiserOptionsBroadcastReset",
+  width = DANGER_BTN_W * 2 + DANGER_GAP,
+  height = DANGER_BTN_H,
+  kind = "danger",
+  text = Fundraiser:T("OPTIONS_BTN_BROADCAST_RESET"),
+})
   broadcastReset:SetPoint("LEFT", clearEvent, "RIGHT", DANGER_GAP, 0)
-  broadcastReset:SetText(Fundraiser:T("OPTIONS_BTN_BROADCAST_RESET"))
   AttachTooltip(broadcastReset, "OPTIONS_TIP_BROADCAST_RESET_TITLE", "OPTIONS_TIP_BROADCAST_RESET_BODY")
   broadcastReset:SetScript("OnClick", function()
     if not (Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi()) then
@@ -836,10 +837,13 @@ function Options:Initialize()
   if Fundraiser.Config and Fundraiser.Config.FORCE_SYNC then
     danger:SetHeight(130 + DANGER_BTN_H + DANGER_GAP)
     y = y - (DANGER_BTN_H + DANGER_GAP)
-    local forceSync = CreateFrame("Button", "FundraiserOptionsForceSync", danger, "UIPanelButtonTemplate")
-    forceSync:SetSize(DANGER_BTN_W, DANGER_BTN_H)
+    local forceSync = Fundraiser.UI.Lib.Button(danger, {
+      name = "FundraiserOptionsForceSync",
+      width = DANGER_BTN_W,
+      height = DANGER_BTN_H,
+      text = Fundraiser:T("OPTIONS_BTN_FORCE_SYNC"),
+    })
     forceSync:SetPoint("TOPLEFT", clearEvent, "BOTTOMLEFT", 0, -DANGER_GAP)
-    forceSync:SetText(Fundraiser:T("OPTIONS_BTN_FORCE_SYNC"))
     AttachTooltip(forceSync, "OPTIONS_TIP_FORCE_SYNC_TITLE", "OPTIONS_TIP_FORCE_SYNC_BODY")
     forceSync:SetScript("OnClick", function()
       if Fundraiser.CanOpenAdminUi and Fundraiser:CanOpenAdminUi() then
@@ -849,7 +853,7 @@ function Options:Initialize()
   end
 
   y = y - 140
-  content:SetHeight(math.abs(y) + 24)
+  scroll:SetContentHeight(math.abs(y) + 24)
 
   local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name)
   if not ok or not category then
