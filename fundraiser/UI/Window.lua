@@ -238,20 +238,20 @@ function Window:Ensure()
   f.progressPct = progressCard:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
   f.progressPct:SetPoint("TOPLEFT", 10, -46)
   f.progressPct:SetJustifyH("LEFT")
-  local bar = CreateFrame("StatusBar", "FundraiserProgressBar", progressCard)
-  bar:SetSize(halfW - 20, 14)
+  -- Progress bar: a Blazon track with a green fill; SetValue(0-100) sets the fill width.
+  local barWidth = halfW - 20
+  local bar = Blazon.Box(progressCard, "bg-neutral-800/90", { name = "FundraiserProgressBar" })
+  bar:SetSize(barWidth, 14)
   bar:SetPoint("BOTTOMLEFT", 10, 14)
-  bar:SetMinMaxValues(0, 100)
+  bar.fill = Blazon.Box(bar, "bg-[#33b34d]")
+  bar.fill:SetPoint("TOPLEFT")
+  bar.fill:SetPoint("BOTTOMLEFT")
+  function bar:SetValue(value)
+    local ratio = math.max(0, math.min(100, tonumber(value) or 0)) / 100
+    self.fill:SetWidth(math.max(0.001, barWidth * ratio))
+    self.fill:SetShown(ratio > 0)
+  end
   bar:SetValue(0)
-  if bar.SetStatusBarTexture then
-    bar:SetStatusBarTexture("Interface\\TARGETINGFRAME\\UI-StatusBar")
-  end
-  if bar.SetStatusBarColor then
-    bar:SetStatusBarColor(0.2, 0.7, 0.3, 1)
-  end
-  local barBg = bar:CreateTexture(nil, "BACKGROUND")
-  barBg:SetAllPoints()
-  barBg:SetColorTexture(0.15, 0.15, 0.15, 0.9)
   f.progressBar = bar
   f.progressCard = progressCard
 
@@ -290,7 +290,7 @@ function Window:Ensure()
   f.chartMore:SetPoint("TOPRIGHT", -12, -10)
   f.chartMore:Hide()
 
-  local plot = CreateFrame("Frame", "FundraiserChartPlot", chartCard)
+  local plot = Blazon.Box(chartCard, "bg-[#0d0d0f]/60", { name = "FundraiserChartPlot" })
   -- Leave room for Y labels (left) and the initials (below).
   plot:SetPoint("TOPLEFT", 12 + CHART_Y_LABEL_W, -28)
   plot:SetPoint("BOTTOMRIGHT", -12, 12 + CHART_X_LABEL_H)
@@ -300,10 +300,6 @@ function Window:Ensure()
       Window:UpdateChart(f.chartSeries)
     end
   end)
-
-  local plotBg = plot:CreateTexture(nil, "BACKGROUND")
-  plotBg:SetAllPoints()
-  plotBg:SetColorTexture(0.05, 0.05, 0.06, 0.6)
 
   -- One frame per bar: the whole column is the mouse target, the fill and the initials sit in it.
   f.chartBars = {}
@@ -358,8 +354,7 @@ function Window:Ensure()
   f.createPanel = create
 
   local function divider(parent, at)
-    local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 1, 1, 0.15)
+    local line = Blazon.Box(parent, "bg-white/15")
     line:SetSize(CONTENT_WIDTH, 1)
     line:SetPoint("TOPLEFT", MARGIN, at)
     return line

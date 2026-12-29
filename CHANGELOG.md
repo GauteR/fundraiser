@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Blazon is now a required addon.** The window and buttons are drawn with Blazon (`UI/Lib` is a thin layer over it) instead of a copied-in library. Install Blazon from CurseForge, or Fundraiser will not load.
+- The donation popup, the goal progress bar, the chart background and the form dividers are Blazon boxes. The look stays the same.
 
 ### Removed
 - `Config.FLAT_UI`: the Blazon look is the only look. The Blizzard-frame window is gone.
